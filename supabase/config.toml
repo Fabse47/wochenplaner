@@ -1,0 +1,19 @@
+# Die Adresse trägt einrichten.mjs ein.
+[auth]
+site_url = "https://fabse47.github.io/wochenplaner/"
+additional_redirect_urls = ["https://fabse47.github.io/wochenplaner/**"]
+# Konten legt nur die App an (Funktion "personen"), niemand kann sich von außen registrieren.
+enable_signup = false
+
+[auth.email]
+enabled = true
+
+[functions.apple-calendar]
+verify_jwt = true
+
+[functions.garmin]
+verify_jwt = true
+
+# Prüft die Anmeldung selbst, weil das allererste Konto ohne Anmeldung entsteht.
+[functions.personen]
+verify_jwt = false
