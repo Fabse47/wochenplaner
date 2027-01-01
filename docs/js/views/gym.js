@@ -1,9 +1,10 @@
 // Workouts im Health-Bereich: Heute, Plan, Fortschritt, Kalender, dazu Training und Planeditor in voller Breite
-import { html, raw, today, add, addMonth, monday, weekDays, day, wd, fmt, dLong, monthName } from '../util.js';
+import { html, raw, today, add, addMonth, monday, weekDays, day, wd, fmt, dLong, monthName, relDay } from '../util.js';
 import * as S from '../store.js';
 import * as Gym from '../gym.js';
 import { icon, ui, on, onChange, btn, sheet, closeSheet, confirmSheet, f, toast } from '../ui.js';
 import { plots, box, overDays } from '../chart.js';
+import { counts, summary } from '../acts.js';
 import { shots, addShots, shotGrid, lists, dropShot } from '../photos.js';
 const { de, pl, setText } = Gym, B = 'health/workouts';
 const short = (d, o = { day: 'numeric', month: 'short' }) => fmt(d, o), inp = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
@@ -11,18 +12,23 @@ const TABS = [['', 'Heute'], ['plan', 'Plan'], ['fortschritt', 'Fortschritt'], [
 export const solo = (r) => /^health\/workouts\/(training|bearbeiten)$/.test(r);
 
 const PL = ['#d3222a', '#f2b705', '#1b9e4b', '#f4f4f4', '#3a404b', '#d3222a', '#f2b705'], PH = [150, 150, 132, 112, 96, 82, 70];
-/** Langhantel: eine Scheibe je Seite für jeden Check-in der Woche. */
+/** Langhantel: eine Scheibe je Seite für jedes Workout der Woche. */
 function barbell(n) {
   let s = '', x = 0;
   for (let i = 0; i < Math.min(n, 7); i++) { const h = PH[i], w = i < 3 ? 22 : 17; for (const X of [196 - x - w, 484 + x]) s += `<rect x="${X}" y="${80 - h / 2}" width="${w}" height="${h}" rx="5" fill="${PL[i]}"/><rect x="${X}" y="${80 - h / 2}" width="${w * 0.32}" height="${h}" rx="4" fill="#fff" opacity=".22"/>`; x += w + 3; }
-  return html`<svg class="hantel" viewBox="0 0 680 160" role="img" aria-label="Langhantel mit ${pl(n, 'Scheibe', 'Scheiben')} je Seite, eine pro Check-in diese Woche">${raw(`<rect x="20" y="70" width="180" height="20" rx="4" fill="#b9c1cd"/><rect x="480" y="70" width="180" height="20" rx="4" fill="#b9c1cd"/><rect x="200" y="74" width="280" height="12" fill="#e4e8ee"/><path d="M250 74v12M255 74v12M260 74v12M265 74v12M415 74v12M420 74v12M425 74v12M430 74v12" stroke="#929cab" stroke-width="2"/><rect x="198" y="60" width="13" height="40" rx="3" fill="#cdd4de"/><rect x="469" y="60" width="13" height="40" rx="3" fill="#cdd4de"/>${s}`)}</svg>`;
+  return html`<svg class="hantel" viewBox="0 0 680 160" role="img" aria-label="Langhantel mit ${pl(n, 'Scheibe', 'Scheiben')} je Seite, eine pro Workout diese Woche">${raw(`<rect x="20" y="70" width="180" height="20" rx="4" fill="#b9c1cd"/><rect x="480" y="70" width="180" height="20" rx="4" fill="#b9c1cd"/><rect x="200" y="74" width="280" height="12" fill="#e4e8ee"/><path d="M250 74v12M255 74v12M260 74v12M265 74v12M415 74v12M420 74v12M425 74v12M430 74v12" stroke="#929cab" stroke-width="2"/><rect x="198" y="60" width="13" height="40" rx="3" fill="#cdd4de"/><rect x="469" y="60" width="13" height="40" rx="3" fill="#cdd4de"/>${s}`)}</svg>`;
 }
 const go = (to) => ({ to: to ? `${B}/${to}` : B });
-const nums = (n) => (n ? `${pl(n, 'Check-in', 'Check-ins')} diese Woche` : 'Diese Woche noch kein Check-in');
+const nums = (n) => (n ? `${pl(n, 'Workout', 'Workouts')} diese Woche` : 'Diese Woche noch kein Workout');
+/** Diese Woche: gezählte Workouts und Tage, die nur von Hand eingecheckt sind. */
+function week() { const l = Gym.done(), m = monday(today()), w = l.filter((s) => s.date >= m && counts(s)), c = Gym.checked(l), d = new Set(w.map((s) => s.date)); return { l, w, c, n: w.length + Array.from({ length: 7 }, (_, i) => add(m, i)).filter((x) => c.has(x) && !d.has(x)).length }; }
+const chips = (w) => (w.length ? html`<ul class="gk">${summary(w).map((x) => html`<li>${icon(x.icon)}${x.n > 1 && html`<b>${x.n}×</b>`}${x.label}</li>`)}</ul>` : '');
+const facts = (s) => [s.guess ? '' : `${s.min} Min.`, s.km >= 0.1 && `${de(Math.round(s.km * 10) / 10)} km`, s.hr && `Puls ${s.hr}`].filter(Boolean).join(', ');
+const actRow = (s, when) => html`<li data-key="a-${s.id}"><span class="gi">${icon(s.icon)}</span><span class="gn"><b>${s.label}${s.work && s.name ? `: ${s.name}` : ''}</b><small>${[when && relDay(s.date), facts(s)].filter(Boolean).join(', ')}</small></span>${s.garmin && html`<span class="src">${icon('watch')}<span class="vh">von Garmin</span></span>`}</li>`;
 /** Karte für die Health-Übersicht */
 export function card() {
-  const a = Gym.active(), n = Gym.inWeek(Gym.checked(), monday(today()));
-  return html`<section class="gf" data-key="gym"><div class="sub"><h2>Workouts</h2>${btn('go', 'Übersicht', '', 'soft', go(''))}</div><p>${nums(n)}</p>${barbell(n)}
+  const a = Gym.active(), { n, w } = week();
+  return html`<section class="gf" data-key="gym"><div class="sub"><h2>Workouts</h2>${btn('go', 'Übersicht', '', 'soft', go(''))}</div><p>${nums(n)}</p>${barbell(n)}${chips(w)}
     ${a ? btn('go', a.editing ? 'Weiter bearbeiten' : 'Training fortsetzen', 'play', 'white', go('training')) : btn('g-pick', 'Gym-Session starten', 'play', 'white')}</section>`;
 }
 const head = (v) => html`<header class="top wrap"><div class="nav"><button class="ibtn" data-act="go" data-to="health" aria-label="Zurück zu Health">${icon('arrow-left')}</button><div><h1>Workouts</h1></div></div><div class="tabs gt" role="tablist">${TABS.map(([k, l]) => html`<button role="tab" aria-selected="${k === v}" data-act="go" data-to="${k ? `${B}/${k}` : B}">${l}</button>`)}</div></header>`;
@@ -35,10 +41,11 @@ export function render(sub) {
 const none = () => html`<section class="empty"><h2>Leg zuerst deinen Trainingsplan fest</h2><p>Ein Plan ist ein Trainingstag mit Übungen, Sätzen und Gewicht. Danach startest du ihn mit einem Tipp.</p><div class="btns">${btn('gp-new', 'Eigenen Plan anlegen', 'plus')}${btn('gp-tpl', 'Vorlage Push, Pull, Beine')}</div></section>`;
 const V = {
   '': () => {
-    const c = Gym.checked(), t = today(), n = Gym.inWeek(c, monday(t)), ps = Gym.plans(), last = Gym.lastBy(), a = Gym.active(), next = Gym.nextPlan();
-    return html`<section class="gf"><h2>${nums(n)}</h2>${barbell(n)}
-      <div class="gw">${weekDays(monday(t)).map((d) => html`<div>${wd(d)}<i class="${c.has(d) ? 'on' : ''} ${d === t ? 'now' : ''}">${c.has(d) && html`<span class="vh">Check-in </span>`}${+d.slice(8)}</i></div>`)}</div>
+    const { l, w, c, n } = week(), t = today(), ps = Gym.plans(), last = Gym.lastBy(), a = Gym.active(), next = Gym.nextPlan();
+    return html`<section class="gf"><h2>${nums(n)}</h2>${barbell(n)}${chips(w)}
+      <div class="gw">${weekDays(monday(t)).map((d) => html`<div>${wd(d)}<i class="${c.has(d) ? 'on' : ''} ${d === t ? 'now' : ''}">${c.has(d) && html`<span class="vh">Check-in </span>`}${+d.slice(8)}</i><span class="gs">${w.filter((s) => s.date === d).slice(0, 2).map((s) => icon(s.icon))}</span></div>`)}</div>
       <div class="btns">${a ? btn('go', a.editing ? 'Weiter bearbeiten' : 'Training fortsetzen', 'play', 'white', go('training')) : next ? btn('g-start', `${next.name} starten`, 'play', 'white', { id: next.id }) : btn('g-start', 'Freies Training starten', 'play', 'white', { id: '' })}${!c.has(t) && btn('g-in', 'Nur einchecken', 'check', 'go', { d: t })}</div></section>
+    ${l.length ? html`<section><h2>Letzte Aktivitäten</h2><ul class="plain">${l.slice(0, 6).map((s) => actRow(s, true))}</ul></section>` : ''}
     ${ps.length ? html`<section><h2>Trainingsplan</h2><ul class="plain">${ps.map((p) => html`<li data-key="${p.id}"><span class="gn"><b>${p.name}</b><small>${pl(p.ex.length, 'Übung', 'Übungen')}, ${last[p.id] ? `zuletzt ${short(last[p.id])}` : 'noch nie trainiert'}</small></span>${btn('g-start', 'Starten', '', '', { id: p.id })}</li>`)}<li><span class="gn"><b>Freies Training</b><small>Ohne festen Plan</small></span>${btn('g-start', 'Starten', '', '', { id: '' })}</li></ul></section>` : none()}`;
   },
   plan: () => {
@@ -87,12 +94,13 @@ const V = {
     <section><h2>Check-ins pro Woche</h2><div class="gcols">${weeks.map((w) => html`<div title="Woche ab ${short(w.w)}: ${w.n}">${w.n || ''}<i style="height:${w.n / mx * 115}px"></i></div>`)}</div><div class="gends"><span>Woche ab ${short(weeks[0].w)}</span><span>Diese Woche</span></div></section>`;
   },
   kalender: () => {
-    const c = Gym.checked(), t = today(), s = (ui.gs ||= t), ym = s.slice(0, 7), first = ym + '-01', n = day(add(addMonth(ym, 1) + '-01', -1)).getDate(), off = (day(first).getDay() + 6) % 7, ph = shots('gphoto'), pd = new Set(ph.map((p) => p.date));
+    const l = Gym.done(), c = Gym.checked(l), t = today(), s = (ui.gs ||= t), ym = s.slice(0, 7), first = ym + '-01', n = day(add(addMonth(ym, 1) + '-01', -1)).getDate(), off = (day(first).getDay() + 6) % 7, ph = shots('gphoto'), pd = new Set(ph.map((p) => p.date));
     const ws = Gym.works().filter((w) => w.date === s), mine = ph.filter((p) => p.date === s), hand = S.get(S.dayId('gday', s));
     return html`<section><div class="sub"><div><h2>${monthName(ym)}</h2><small>${pl([...c].filter((d) => d.startsWith(ym)).length, 'Check-in', 'Check-ins')}</small></div><span><button class="ibtn" data-act="g-month" data-n="-1" aria-label="Voriger Monat">${icon('chevron-left')}</button><button class="ibtn" data-act="g-month" data-n="1" aria-label="Nächster Monat" ${raw(ym >= t.slice(0, 7) ? 'disabled' : '')}>${icon('chevron-right')}</button></span></div>
-      <div class="gcal">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((x) => html`<span>${x}</span>`)}${Array.from({ length: off }, () => html`<b></b>`)}${Array.from({ length: n }, (_, i) => { const d = add(first, i); return html`<button data-act="g-sel" data-d="${d}" class="${c.has(d) ? 'on' : ''} ${d === t ? 'now' : ''}" aria-pressed="${d === s}" ${raw(d > t ? 'disabled' : '')} aria-label="${dLong(d)}${c.has(d) ? ', Check-in' : ''}${pd.has(d) ? ', mit Foto' : ''}">${i + 1}${pd.has(d) ? icon('camera') : ''}</button>`; })}</div></section>
-    <section><h2>${dLong(s)}</h2><div class="btns">${ws.length ? '' : hand ? btn('g-out', 'Check-in entfernen', '', '', { d: s }) : btn('g-in', 'Einchecken', 'check', 'go', { d: s })}<label class="btn file">${icon('camera')}Formfotos dazu<input type="file" id="g-photo" accept="image/*" multiple data-change="g-photo"></label></div>
+      <div class="gcal">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((x) => html`<span>${x}</span>`)}${Array.from({ length: off }, () => html`<b></b>`)}${Array.from({ length: n }, (_, i) => { const d = add(first, i), a = l.filter((x) => x.date === d); return html`<button data-act="g-sel" data-d="${d}" class="${c.has(d) ? 'on' : ''} ${d === t ? 'now' : ''}" aria-pressed="${d === s}" ${raw(d > t ? 'disabled' : '')} aria-label="${dLong(d)}${a.length ? `, ${a.map((x) => x.label).join(', ')}` : c.has(d) ? ', Check-in' : ''}${pd.has(d) ? ', mit Foto' : ''}">${i + 1}${a.length ? html`<span class="gs">${a.slice(0, 2).map((x) => icon(x.icon))}</span>` : ''}${pd.has(d) ? icon('camera') : ''}</button>`; })}</div></section>
+    <section><h2>${dLong(s)}</h2><div class="btns">${hand && !ws.length ? btn('g-out', 'Check-in entfernen', '', '', { d: s }) : c.has(s) ? '' : btn('g-in', 'Einchecken', 'check', 'go', { d: s })}<label class="btn file">${icon('camera')}Formfotos dazu<input type="file" id="g-photo" accept="image/*" multiple data-change="g-photo"></label></div>
       ${mine.length ? shotGrid(mine, `gym|${s}`) : ''}
+      ${l.some((x) => x.garmin && x.date === s) ? html`<ul class="plain">${l.filter((x) => x.garmin && x.date === s).map((x) => actRow(x))}</ul>` : ''}
       ${ws.map((w) => html`<div class="gwo" data-key="${w.id}"><div class="sub"><div><h3>${w.planName}</h3>${w.end && html`<small>${pl(Math.max(1, Math.round((w.end - w.start) / 6e4)), 'Minute', 'Minuten')}</small>`}</div><span><button class="ibtn" data-act="g-edit" data-id="${w.id}" aria-label="Training ändern">${icon('pencil')}</button><button class="ibtn" data-act="g-del" data-id="${w.id}" aria-label="Training löschen">${icon('trash-2')}</button></span></div><table class="gtab"><tbody>${w.ex.map((e) => html`<tr><td>${e.name}</td><td>${e.sets.map((x) => html`<div>${setText(x)}</div>`)}</td></tr>`)}</tbody></table></div>`)}
       ${s < t && Gym.plans().length ? html`<details><summary>Training nachtragen</summary><div class="btns">${Gym.plans().map((p) => btn('g-start', p.name, '', '', { id: p.id, d: s }))}</div></details>` : ''}</section>
     ${ph.length ? html`<section><h2>Alle Formfotos</h2>${shotGrid([...ph].reverse(), 'gym|', (p) => short(p.date, { day: 'numeric', month: 'short', year: '2-digit' }))}</section>` : ''}`;

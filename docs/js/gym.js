@@ -1,11 +1,15 @@
 // Gym-Daten und Auswertung: Pläne, Trainings, Check-ins und das laufende Training. Alles privat.
 import { today, add, monday, day } from './util.js';
 import * as S from './store.js';
+import { allDays } from './garmin.js';
+import { sessions, counts } from './acts.js';
 const mine = (k) => S.all(k).filter((i) => i.by === S.myId()).map((i) => ({ id: i.id, ...i.data }));
 export const plans = () => mine('gplan').sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 export const works = () => mine('gwork').sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start);
-/** Tage mit Check-in: von Hand eingecheckt oder trainiert. */
-export const checked = () => new Set([...mine('gday'), ...mine('gwork')].map((x) => x.date));
+/** Alle Workouts, neueste zuerst: aus der App und von der Garmin-Uhr. */
+export const done = () => sessions(allDays(), works());
+/** Tage mit Check-in: von Hand eingecheckt, hier trainiert oder von der Uhr aufgezeichnet. */
+export const checked = (l = done()) => new Set([...mine('gday'), ...l.filter(counts)].map((x) => x.date));
 export const inWeek = (set, mon) => Array.from({ length: 7 }, (_, i) => add(mon, i)).filter((d) => set.has(d)).length;
 export const num = (v) => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) && n >= 0 ? Math.min(n, 9999) : 0; };
 export const de = (n) => Number(n).toLocaleString('de-DE', { maximumFractionDigits: 2, useGrouping: n >= 10000 });

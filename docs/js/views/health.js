@@ -2,6 +2,7 @@ import { html, raw, today, add, relDay, dLong, fmt, diff } from '../util.js';
 import * as S from '../store.js';
 import * as G from '../garmin.js';
 import * as gym from './gym.js';
+import { kindOf } from '../acts.js';
 import * as K from './koerper.js';
 import { drawAll } from '../chart.js';
 import { icon, ui, on, energyPick, btn, sheet, f, drop, toast, empty } from '../ui.js';
@@ -45,7 +46,7 @@ export default {
     <div class="wrap hv">${K.cards()}${gym.card()}${water(d)}
     <section class="ask"><div class="sub"><h2>Von der Uhr</h2>${st?.connected && html`<button class="lnk" data-act="g-sync">${icon('refresh-cw')}${G.busy ? 'Holt Werte' : 'Neu holen'}</button>`}</div>
       ${w.length ? html`<div class="watch">${w.map(([k, l, u]) => html`<div><span>${l}</span><b>${nf(g[k])}</b>${u && html`<small>${u}</small>`}</div>`)}</div>` : html`<p class="hint">${G.error ? G.error.message : st?.connected ? 'Für diesen Tag hat Garmin noch nichts geschickt.' : 'Mit deinem Garmin-Schlüssel kommen Schritte, Schlaf, Ruhepuls, Body Battery, Gewicht und Läufe von selbst.'}</p>`}
-      ${g.acts?.length ? html`<ul class="plain">${g.acts.map((a) => html`<li><span class="act">${icon('activity')}<span><b>${a.name || 'Training'}</b><small>${[a.km ? `${nf(a.km)} km` : '', a.sec ? dur(a.sec) : '', /run/.test(a.type) ? pace(a) : '', a.hr ? `Puls ${a.hr}${a.max ? `, höchster ${a.max}` : ''}` : ''].filter(Boolean).join(', ')}</small></span></span></li>`)}</ul>` : ''}
+      ${g.acts?.length ? html`<ul class="plain">${g.acts.map((a) => html`<li><span class="act">${icon(kindOf(a.type).icon)}<span><b>${kindOf(a.type).label}</b><small>${[a.km ? `${nf(a.km)} km` : '', a.sec ? dur(a.sec) : '', /run/.test(a.type) ? pace(a) : '', a.hr ? `Puls ${a.hr}${a.max ? `, höchster ${a.max}` : ''}` : ''].filter(Boolean).join(', ')}</small></span></span></li>`)}</ul>` : ''}
       ${!st?.connected ? btn('go', 'Garmin verbinden', 'watch', '', { to: 'einstellungen' }) : ''}</section>
     <section class="ask"><h2>Stimmung</h2>${moodPick(d)}</section><section class="ask"><h2>Energie</h2>${energyPick(d, S.energyOf(d))}</section></div>`;
   },
