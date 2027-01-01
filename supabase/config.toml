@@ -11,6 +11,9 @@ enabled = true
 [functions.apple-calendar]
 verify_jwt = true
 
+[functions.google]
+verify_jwt = true
+
 [functions.garmin]
 verify_jwt = true
 

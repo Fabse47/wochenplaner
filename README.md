@@ -1,13 +1,13 @@
 # Wochenplaner
 
-Eine PWA für zwei: Startseite mit Kacheln, Kalender mit Wochenplanung nach Energie, Vision 2027, Uni mit Noten, Routinen, Finanzen, Health, Tagebuch und eigene Ordner.
-Die App selbst liegt auf GitHub Pages. Geteilte Daten und die Brücke zum Apple-Kalender laufen über ein eigenes, kostenloses Supabase-Projekt. Dort hängt auch Garmin dran.
+Eine PWA für zwei: Startseite mit Kacheln, Kalender mit Wochenplanung nach Energie, Vision 2027, Uni mit Noten, Routinen, Health mit Gym-Tracker, Tagebuch mit Fotos und eigene Ordner.
+Die App selbst liegt auf GitHub Pages. Geteilte Daten und die Brücken zu Apple-Kalender, Google-Kalender und Garmin laufen über ein eigenes, kostenloses Supabase-Projekt.
 
 ## Wie der Abgleich funktioniert
 
 Jede Person hat ein eigenes Konto und nutzt die App auf den eigenen Geräten. Jedes Gerät speichert alles auch lokal, deshalb geht die App ohne Netz. Sobald Netz da ist, gleicht sie sich über eure Datenbank bei Supabase ab, offene Apps sofort. Ändert ihr beide denselben Eintrag, bevor abgeglichen wurde, führt die App das Feld für Feld zusammen. Nur wenn ihr genau dasselbe Feld ändert, gilt die spätere Übertragung.
 
-Ohne Supabase läuft die App auch, dann aber nur auf einem Gerät und ohne Teilen, Apple-Kalender und Garmin.
+Ohne Supabase läuft die App auch, dann aber nur auf einem Gerät und ohne Teilen, Apple, Google und Garmin.
 
 ## Einrichten
 
@@ -35,9 +35,10 @@ Im GitHub-Repo liegt nur der Code. Eure Einträge stehen nie auf GitHub.
 
 Solange das Startpasswort noch nicht ersetzt ist, kannst du ein neues erzeugen oder das Konto wieder löschen. Weitere eigene Geräte: einfach dort mit derselben E-Mail anmelden.
 
-## Apple-Kalender und Garmin
+## Apple, Google und Garmin
 
 - **Apple:** In der Apple-Kalender-App einen Kalender „Wir“ anlegen und teilen. Dann in der App *Einstellungen > Apple-Kalender verbinden* mit einem [app-spezifischen Passwort](https://account.apple.com) und festlegen, welcher Kalender privat und welcher gemeinsam ist. Verbindet nur eine Person den gemeinsamen Kalender, sieht und bearbeitet die andere ihn trotzdem mit.
+- **Google:** *Einstellungen > Google-Kalender verbinden* mit der „Privatadresse im iCal-Format“. Die gibt es am Rechner in den [Einstellungen von Google Kalender](https://calendar.google.com/calendar/r/settings) beim jeweiligen Kalender unter „Kalender integrieren“. Die Termine erscheinen unter „Privat“, nur lesend und nur für die eigene Person. Die Adresse ist geheim und gehört nur in dieses Feld.
 - **Garmin:** *Einstellungen > Garmin-Schlüssel eintragen*. Den Schlüssel gibt es am Rechner in Garmin Connect unter [Personal API Key](https://connect.garmin.com/app/settings/personalApiToken). Er gehört nur in dieses Feld, nie ins Repo.
 
 ## So verhält sich die Energie-Planung
@@ -57,7 +58,9 @@ Aufgaben kosten 1 (leicht), 2 (mittel) oder 3 (anstrengend). Mehr Energie holt o
 - **Wer sieht was:** Privates sieht nur, wer es angelegt hat. Das setzt die Datenbank durch, nicht nur die Oberfläche. Wer das Supabase-Projekt verwaltet, kann im Dashboard aber technisch alles lesen.
 - **Apple-Passwort:** Ein app-spezifisches Passwort gilt nicht nur für den Kalender. Es lässt sich bei Apple jederzeit einzeln widerrufen.
 - **Garmin:** Die App nutzt die offizielle Personal API, sie kann nur lesen. Beim ersten Mal kommen vier Wochen, danach holt die App beim Öffnen neue Werte, höchstens alle 30 Minuten. Der Schlüssel läuft je nach Auswahl nach 30 Tagen bis einem Jahr ab. Garmin erlaubt nur private, nicht kommerzielle Nutzung.
-- **Privat:** Health, Energie, Tagebuch und die Anordnung der Kacheln sind immer privat.
+- **Workouts:** Ein laufendes Training wird ständig gespeichert und lässt sich nach einem Neustart oder auf einem anderen Gerät fortsetzen. Gewichte sind mit dem letzten Training vorbelegt, außer du änderst danach das Gewicht im Plan.
+- **Fotos:** Jedes Foto wird verkleinert und einzeln gespeichert, mit höchstens 350 kB. Im kostenlosen Supabase-Tarif ist Platz für 500 MB.
+- **Privat:** Health, Workouts, Energie, Tagebuch und die Anordnung der Kacheln sind immer privat.
 - **Landschaft:** Sie wechselt am 1. März, Juni, September und Dezember. Sonne und Mond folgen dem Sonnenstand in Mitteleuropa, ohne Standortabfrage. Im Winter wird es etwas früher hell als draußen.
 - **Pause:** Supabase pausiert kostenlose Projekte nach sieben Tagen mit wenig Aktivität. Im Dashboard mit *Resume project* wieder starten, die Daten bleiben.
 - **Passwort vergessen:** Der eingebaute Mailversand von Supabase erreicht nur Mitglieder eurer Supabase-Organisation. Für alle anderen im Dashboard unter *Authentication > SMTP* einen eigenen Mailversand eintragen, oder dort unter *Users* das Passwort neu setzen.
@@ -70,7 +73,7 @@ Kein Build-Schritt, reines JavaScript in `docs/`.
 
 ```bash
 npm start    # lokal ansehen
-npm test     # Planung, Datumserkennung, Beträge, Garmin, Zusammenführen
+npm test     # Planung, Datumserkennung, Garmin, Google, Zusammenführen
 ```
 
 `tests/caldav.test.mjs` prüft die Kalender-Brücke gegen einen lokalen [Radicale](https://radicale.org)-Server (Port 5232, Nutzer `mia`, Passwort `geheim`), vorher `npm install`.

@@ -3,6 +3,7 @@ import * as S from '../store.js';
 import * as Y from '../sync.js';
 import * as A from '../apple.js';
 import * as G from '../garmin.js';
+import * as Goo from '../google.js';
 import * as P from '../people.js';
 import { icon, ui, actions, on, onForm, onChange, btn, f, sheet, closeSheet, confirmSheet, toast } from '../ui.js';
 import { download } from '../events.js';
@@ -28,6 +29,7 @@ export default {
     <section><h2>Ich</h2><form data-form="me">${f.text('name', 'Name', me.name, 'maxlength="40" data-change="name"')}${colorPick(me.color)}</form>
       ${f.seg('mode', 'Aussehen', S.kv.ui.mode || 'auto', [['auto', 'Wie das Handy'], ['light', 'Hell'], ['dark', 'Dunkel']])}
       <h2>Apple-Kalender</h2>${!u ? html`<p class="hint">Dafür musst du angemeldet sein.</p>` : st?.email ? html`<p>Verbunden mit ${st.email}.</p><div class="btns">${btn('ap-choose', 'Kalender auswählen', 'calendar-days')}${btn('ap-off', 'Trennen', '', 'ghost')}</div>` : html`<p>${st?.shared ? `Der gemeinsame Kalender läuft schon über ${p?.name || 'deinen Partner'}. Für deinen privaten Kalender verbinde dich hier.` : 'Termine laufen dann in beide Richtungen.'}</p>${btn('ap-on', 'Apple-Kalender verbinden', 'calendar-plus', 'pri')}`}
+      <h2>Google-Kalender</h2>${!u ? html`<p class="hint">Dafür musst du angemeldet sein.</p>` : html`${Goo.feeds().length ? html`<ul class="plain">${Goo.feeds().map((x) => html`<li><span>${x.name}</span>${btn('go-off', 'Trennen', '', 'ghost', { id: x.id, name: x.name })}</li>`)}</ul>${Goo.error && html`<p class="err">${Goo.error.message}</p>`}` : html`<p>Deine Termine aus Gmail erscheinen dann unter „Privat“. Nur du siehst sie, ändern geht weiter in Google.</p>`}${Goo.feeds().length < 5 ? btn('go-on', Goo.feeds().length ? 'Weiteren Kalender verbinden' : 'Google-Kalender verbinden', 'calendar-plus', Goo.feeds().length ? '' : 'pri') : ''}`}
       <h2>Garmin</h2>${!u ? html`<p class="hint">Dafür musst du angemeldet sein.</p>` : G.status()?.connected ? html`<p>${G.busy ? 'Holt gerade neue Werte.' : G.error ? G.error.message : G.status().last ? `Verbunden, zuletzt geholt am ${new Date(G.status().last).toLocaleString('de-DE', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}.` : 'Verbunden.'}</p><div class="btns">${btn('g-sync', 'Jetzt holen', 'refresh-cw')}${btn('g-on', 'Neuer Schlüssel', 'pencil', 'ghost')}${btn('g-off', 'Trennen', '', 'ghost')}</div>` : html`<p>Schlaf, Schritte, Ruhepuls, Gewicht und Läufe kommen dann von selbst in deinen Health-Bereich.</p>${btn('g-on', 'Garmin-Schlüssel eintragen', 'watch', 'pri')}`}
       <h2>Sicherung</h2><div class="btns">${btn('backup', 'Daten speichern', 'download')}<label class="btn file">Daten laden<input type="file" id="restore" accept="application/json,.json" data-change="restore"></label></div></section></div>`;
   },
@@ -86,6 +88,13 @@ on({
   }),
   'ap-choose': async () => { try { choose((await A.call('calendars')).calendars); } catch (e) { toast(e.message); } },
   'ap-off': () => confirmSheet('Apple-Kalender trennen?', 'Das gespeicherte Passwort wird gelöscht. Deine Termine bleiben in Apple und hier erhalten.', 'Trennen', async () => { await A.call('disconnect'); A.reset(); await A.refreshStatus(); S.changed(); }),
+  'go-on': () => sheet({
+    title: 'Google-Kalender verbinden', save: 'Verbinden',
+    body: html`<p>Google hat dafür eine geheime Adresse. Die Seite geht nur am Rechner, in der Google-App gibt es sie nicht.</p><ol><li><a href="https://calendar.google.com/calendar/r/settings" target="_blank" rel="noopener">Einstellungen von Google Kalender</a> öffnen</li><li>Links unter „Einstellungen für meine Kalender“ deinen Kalender anklicken</li><li>Bis „Kalender integrieren“ scrollen und „Privatadresse im iCal-Format“ kopieren</li><li>Hier einsetzen</li></ol>
+      ${f.text('url', 'Privatadresse im iCal-Format', '', 'type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://calendar.google.com/calendar/ical/…"')}${f.text('name', 'Name, wenn du magst', '', 'maxlength="40" placeholder="z. B. Gmail"')}<p class="hint">Wer die Adresse kennt, kann den Kalender lesen. Sie wird verschlüsselt auf eurem Supabase-Server gespeichert. In Google kannst du sie jederzeit zurücksetzen.</p>`,
+    onSave: async (d) => { if (!d.url.trim()) throw new Error('Bitte die Adresse einsetzen.'); const r = await Goo.connect(d.url.trim(), d.name.trim()); S.changed(); toast(`${r.name} ist verbunden`); },
+  }),
+  'go-off': (el) => confirmSheet(`${el.dataset.name} trennen?`, 'Die gespeicherte Adresse wird gelöscht. In Google ändert sich nichts.', 'Trennen', () => Goo.disconnect(el.dataset.id)),
   'g-on': () => sheet({
     title: 'Garmin verbinden', save: 'Verbinden',
     body: html`<ol><li>Am Rechner in Garmin Connect die Seite <a href="https://connect.garmin.com/app/settings/personalApiToken" target="_blank" rel="noopener">Personal API Key</a> öffnen</li><li>„Create Key“ wählen, als Laufzeit am besten ein Jahr</li><li>Den Schlüssel gleich hier einsetzen, Garmin zeigt ihn nur einmal</li></ol>

@@ -44,7 +44,7 @@ r = sup(['config', 'push', remote, '--yes']); if (!r.ok) stop('Anmelde-Einstellu
 r = sup(['secrets', 'list', remote]); if (!r.ok) stop('Geheimnisse konnten nicht gelesen werden.', r);
 if (!/CALENDAR_KEY/.test(r.out)) { r = sup(['secrets', 'set', `CALENDAR_KEY=${randomBytes(32).toString('hex')}`, remote, '--yes']); if (!r.ok) stop('Schlüssel konnte nicht gesetzt werden.', r); }
 ok('Schlüssel zum Verschlüsseln von Apple- und Garmin-Zugang');
-r = sup(['functions', 'deploy', '--use-api', remote, '--yes']); if (!r.ok) stop('Funktionen konnten nicht hochgeladen werden.', r); ok('Funktionen: Personen, Apple-Kalender, Garmin');
+r = sup(['functions', 'deploy', '--use-api', remote, '--yes']); if (!r.ok) stop('Funktionen konnten nicht hochgeladen werden.', r); ok('Funktionen: Personen, Apple-Kalender, Google-Kalender, Garmin');
 r = sup(['projects', 'api-keys', remote, '-o', 'json']); const pub = r.out.match(/sb_publishable_[\w-]+/)?.[0];
 if (!pub) stop('Kein publishable key gefunden. Bitte im Dashboard unter Project Settings > API Keys anlegen und noch einmal starten.', r.ok ? null : r);
 writeFileSync('docs/config.js', `// Öffentliche Zugangsdaten, erzeugt von einrichten.mjs. Die Zugriffsregeln in der Datenbank schützen eure Einträge.\nwindow.WP_CONFIG = {\n  supabaseUrl: 'https://${ref}.supabase.co',\n  supabaseKey: '${pub}',\n};\n`); ok('App mit dem Server verbunden');

@@ -2,6 +2,7 @@
 import { html, raw, today, monday, add, addMonth, monthName, dLong, wd, kw, fmt, weekDays } from '../util.js';
 import * as S from '../store.js';
 import * as A from '../apple.js';
+import * as Goo from '../google.js';
 import { icon, tabs, tabOf, newScope, ui, on, btn } from '../ui.js';
 import { eventsBetween, onDay, eventRow, evStyle } from '../events.js';
 import { weekTasks, taskRow } from '../tasks.js';
@@ -16,7 +17,7 @@ export default {
     ui.sel ||= now; ui.week = monday(ui.sel); ui.day = ui.sel; ui.month = ui.sel.slice(0, 7);
     const days = weekDays(ui.week), months = new Set([days[0].slice(0, 7), days[6].slice(0, 7), ui.month]);
     if (m === 'monat') { const f = monday(ui.month + '-01'); months.add(f.slice(0, 7)); months.add(add(addMonth(ui.month, 1) + '-01', 6).slice(0, 7)); }
-    setTimeout(() => months.forEach((x) => A.ensure(x)));
+    setTimeout(() => months.forEach((x) => { A.ensure(x); Goo.ensure(x); }));
     const title = m === 'monat' ? monthName(ui.month) : ui.week === monday(now) ? 'Diese Woche' : ui.week === add(monday(now), 7) ? 'Nächste Woche' : `Woche ${kw(ui.week)}`;
     const sub = m === 'monat' ? '' : `KW ${kw(ui.week)}, ${fmt(days[0], { day: 'numeric', month: 'short' })} bis ${fmt(days[6], { day: 'numeric', month: 'short' })}`;
     const seg = (v, l) => html`<button role="tab" aria-selected="${m === v}" data-act="cal-mode" data-v="${v}">${l}</button>`;
@@ -39,8 +40,9 @@ function month(tab) {
     <div class="btns">${btn('ev-new', 'Termin eintragen', 'calendar-plus', 'pri', { date: ui.sel, scope: newScope('kalender') })}${btn('cal-week', 'Woche planen', 'list-todo', '', { d: ui.sel })}</div></section></div>`;
 }
 function apple() {
-  const st = A.status();
-  return html`<div class="apple">${st?.private || st?.shared ? html`<p>${A.error ? A.error.message : `Apple-Kalender verbunden: ${[st.private && 'privat', st.shared && (st.sharedVia === 'partner' ? `gemeinsam über ${S.partner()?.name || 'Partner'}` : 'gemeinsam')].filter(Boolean).join(', ')}`}</p><button class="lnk" data-act="cal-reload">${icon('refresh-cw')}Neu laden</button>` : html`<p>Der Apple-Kalender ist noch nicht verbunden.</p><button class="lnk" data-act="go" data-to="einstellungen">Verbinden</button>`}</div>`;
+  const st = A.status(), ap = st?.private || st?.shared, g = Goo.feeds();
+  const t = [ap && (A.error ? A.error.message : `Apple-Kalender verbunden: ${[st.private && 'privat', st.shared && (st.sharedVia === 'partner' ? `gemeinsam über ${S.partner()?.name || 'Partner'}` : 'gemeinsam')].filter(Boolean).join(', ')}`), g.length && (Goo.error ? Goo.error.message : `Google verbunden: ${g.map((x) => x.name).join(', ')}`)].filter(Boolean);
+  return html`<div class="apple">${t.length ? html`${t.map((x) => html`<p>${x}</p>`)}<button class="lnk" data-act="cal-reload">${icon('refresh-cw')}Neu laden</button>` : html`<p>Noch ist kein Apple- oder Google-Kalender verbunden.</p><button class="lnk" data-act="go" data-to="einstellungen">Verbinden</button>`}</div>`;
 }
 on({
   'cal-mode': (el) => { setMode(el.dataset.v); S.changed(); },
@@ -51,5 +53,5 @@ on({
     if (mode() === 'woche') { const w = add(ui.week, 7 * n); ui.sel = w === monday(t) ? t : w; } else { const m = addMonth(ui.month, n); ui.sel = t.startsWith(m) ? t : m + '-01'; }
     S.changed();
   },
-  'cal-reload': () => A.ensure(ui.month, true),
+  'cal-reload': () => { A.ensure(ui.month, true); Goo.ensure(ui.month, true); },
 });

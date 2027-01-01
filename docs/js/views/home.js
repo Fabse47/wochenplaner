@@ -1,5 +1,5 @@
 // Startseite: Landschaft oben, darunter frei anordenbare Kacheln
-import { html, raw, today, monday, add, relDay, diff, okImg, eur, fmt } from '../util.js';
+import { html, raw, today, monday, add, relDay, diff, okImg, fmt } from '../util.js';
 import * as S from '../store.js';
 import { icon, energyPick, btn, by, ui, on, sheet, dots } from '../ui.js';
 import { weekTasks } from '../tasks.js';
@@ -12,15 +12,15 @@ import { entry, entries } from './tagebuch.js';
 import { mountSky, paint, SEASONS, season } from '../sky.js';
 
 const BASE = { energie: ['Energie', 'battery', ['m']], heute: ['Aufgaben heute', 'list-todo', ['l', 'm']], kalender: ['Kalender', 'calendar-days', ['s', 'm', 'l']], tagebuch: ['Tagebuch', 'book-open', ['s', 'm']], vision: ['Vision 2027', 'sparkles', ['s', 'm', 'l']],
-  routinen: ['Routinen', 'repeat', ['m', 's', 'l']], health: ['Health', 'heart-pulse', ['s', 'm']], finanzen: ['Finanzen', 'wallet', ['s', 'm']], neu: ['Neu', 'users', ['m', 'l']] };
-const ITEM = { folder: ['s', 'm'], metric: ['s', 'm'], saving: ['s', 'm'], vision: ['s', 'm', 'l'] };
+  routinen: ['Routinen', 'repeat', ['m', 's', 'l']], health: ['Health', 'heart-pulse', ['s', 'm']], neu: ['Neu', 'users', ['m', 'l']] };
+const ITEM = { folder: ['s', 'm'], metric: ['s', 'm'], vision: ['s', 'm', 'l'] };
 const layId = () => S.dayId('layout', 'home');
 const item = (k) => k.startsWith('i:') ? S.get(k.slice(2)) : null;
 const sizes = (k) => BASE[k]?.[2] || ITEM[item(k)?.kind] || ['s'];
 /** Reihenfolge und Größen. Neue Ordner und Rubriken kommen von selbst dazu, bis man sie entfernt. */
 function layout() {
   const l = S.get(layId())?.data, off = new Set(l?.off || []), uni = `i:${uniId()}`;
-  const list = (l?.tiles || [['energie', 'm'], ['heute', 'l'], ['kalender', 's'], [uni, 's'], ['tagebuch', 's'], ['vision', 's'], ['routinen', 'm'], ['health', 's'], ['finanzen', 's']]).filter(([k]) => BASE[k] || item(k));
+  const list = (l?.tiles || [['energie', 'm'], ['heute', 'l'], ['kalender', 's'], [uni, 's'], ['tagebuch', 's'], ['vision', 's'], ['routinen', 'm'], ['health', 's']]).filter(([k]) => BASE[k] || ITEM[item(k)?.kind]);
   const has = new Set(list.map((x) => x[0]));
   for (const k of [...folders(), ...metrics()].map((i) => `i:${i.id}`)) if (!has.has(k) && !off.has(k)) list.push([k, 's']);
   if (S.partner() && !has.has('neu') && !off.has('neu')) list.push(['neu', 'm']);
@@ -31,7 +31,7 @@ const store = (list, off) => S.put('layout', { tiles: list, off }, 'private', la
 const row = (i) => html`<li class="${i.t.done ? 'done' : ''}" style="--c:${S.person(i.by).color}"><button class="box" role="checkbox" aria-checked="${!!i.t.done}" aria-label="${i.t.title} erledigt" data-act="task-done" data-id="${i.id}">${icon('check')}</button><button class="tt" data-act="task-edit" data-id="${i.id}">${i.t.title}</button></li>`;
 const ev = (e, d) => html`<li class="te" ${evStyle(e)}><time>${d && e.start.slice(0, 10) !== today() ? relDay(e.start.slice(0, 10)).replace(/,.*/, '') : ''} ${e.allDay ? '' : e.start.slice(11, 16)}</time><span>${e.title}</span></li>`;
 const ring = (a, b) => html`<span class="ring" style="--p:${b ? a / b * 100 : 0}%"><b>${a}<small>/${b}</small></b></span>`;
-const NAMES = { task: 'Aufgabe', event: 'Termin', vision: 'Vision', folder: 'Ordner', note: 'Notiz', link: 'Link', habit: 'Routine', wnote: 'Notiz', money: 'Finanzen', saving: 'Sparziel', grade: 'Note' };
+const NAMES = { task: 'Aufgabe', event: 'Termin', vision: 'Vision', folder: 'Ordner', note: 'Notiz', link: 'Link', habit: 'Routine', wnote: 'Notiz', grade: 'Note' };
 
 const T = {
   energie: () => ({ to: 'kalender', body: html`<div class="up">${energyPick(today(), S.energyOf(today()))}</div>`, title: 'Wie viel Energie hast du heute?' }),
@@ -43,7 +43,7 @@ const T = {
     const n = today(), e = eventsBetween(n, add(n, 14)), t = new Date(), hm = `${n}T${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`, next = e.filter((x) => (x.allDay ? x.end.slice(0, 10) >= n : x.end > hm)), max = { s: 1, m: 3, l: 7 }[s];
     return { to: 'kalender', cls: 'white', title: null, body: html`<div class="cd ${s}"><div class="date"><b>${fmt(n, { weekday: 'long' })}</b><strong>${+n.slice(8)}</strong></div>${next.length ? html`<ul>${next.slice(0, max).map((x) => ev(x, true))}</ul>` : html`<p>Nichts vor</p>`}</div>` };
   },
-  tagebuch: (s) => { const e = entry(today()), m = entries().filter((x) => x.date.startsWith(today().slice(0, 7))).length; return { to: 'tagebuch', cls: 'acc', body: html`<strong class="q">${e ? 'Für heute geschrieben' : 'Wie war dein Tag?'}</strong>${m > 0 && html`<small>${m === 1 ? '1 Eintrag' : `${m} Einträge`} im ${fmt(today(), { month: 'long' })}</small>`}` }; },
+  tagebuch: (s) => { const e = entry(today()), m = entries().filter((x) => x.date.startsWith(today().slice(0, 7))).length; return { to: 'tagebuch', cls: 'acc', body: html`<strong class="q">${e ? 'Heute ist schon notiert' : 'Wie war dein Tag?'}</strong>${m > 0 && html`<small>${m === 1 ? '1 Eintrag' : `${m} Einträge`} im ${fmt(today(), { month: 'long' })}</small>`}` }; },
   vision: () => { const v = S.all('vision'), p = v.filter((i) => okImg(i.data.img)), l = p.length ? p : v, i = l.length ? l[Math.abs(diff('2026-01-01', today())) % l.length] : null; return i ? { ...visTile(i), to: 'vision' } : { to: 'vision', cls: 'deep', body: html`<strong class="q">Womit fängt 2027 an?</strong>` }; },
   routinen: (s) => { const h = dueHabits(today()), n = h.filter((x) => did(x, today())).length, max = s === 'l' ? 6 : 2; return { to: 'routinen', body: html`<div class="ro">${ring(n, h.length)}${s !== 's' && html`<ul class="tk up">${[...h].sort((a, b) => did(a, today()) - did(b, today())).slice(0, max).map((x) => html`<li class="${did(x, today()) ? 'done' : ''}" style="--c:${S.person(x.by).color}"><button class="box" role="checkbox" aria-checked="${did(x, today())}" aria-label="${x.data.title}" data-act="hab-check" data-id="${x.id}" data-d="${today()}">${icon('check')}</button><span class="tt">${x.data.title}</span></li>`)}</ul>`}</div>` }; },
   health: (s) => {
@@ -51,12 +51,7 @@ const T = {
     const f = [sl != null && [nf(sl), 'Std. Schlaf'], g.steps != null && [nf(g.steps), 'Schritte'], g.battery != null && [nf(g.battery), 'Body Battery'], w != null && [nf(w), 'Gläser Wasser'], mv != null && [nf(mv), 'Min. bewegt']].filter(Boolean).slice(0, s === 's' ? 2 : 4);
     return { to: 'health', cls: 'white', body: f.length ? html`<div class="hf ${s}">${f.map(([b, l]) => html`<div><strong>${b}</strong><small>${l}</small></div>`)}</div>` : html`<p>Heute noch nichts eingetragen</p>` };
   },
-  finanzen: (s) => {
-    const sc = S.partner() ? 'shared' : 'private', l = S.all('money', sc).filter((i) => i.data.date.startsWith(today().slice(0, 7)) && i.data.type !== 'ein'), sum = l.reduce((a, i) => a + i.data.amount, 0), c = {};
-    l.forEach((i) => { c[i.data.cat] = (c[i.data.cat] || 0) + i.data.amount; }); const top = Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 3);
-    return { to: 'finanzen', body: html`<div class="fi"><div><strong>${eur(Math.round(sum / 100) * 100).replace(/,00/, '')}</strong><small>${sc === 'shared' ? 'gemeinsam ' : ''}im ${fmt(today(), { month: 'long' })}</small></div>${s === 'm' && top.length ? html`<ul class="mb">${top.map(([k, v]) => html`<li><span>${k}</span><i style="width:${v / top[0][1] * 100}%"></i></li>`)}</ul>` : ''}</div>` };
-  },
-  neu: (s) => { const p = S.partner(), l = p ? [...S.items.values()].filter((i) => !i.deleted && i.by === p.id && NAMES[i.kind]).sort((a, b) => b.at.localeCompare(a.at)).slice(0, s === 'l' ? 6 : 3) : []; return { cls: 'other', title: p ? `Neu von ${p.name}` : 'Zu zweit', to: p ? 'home' : 'einstellungen', body: l.length ? html`<ul class="nw">${l.map((i) => html`<li><span>${i.data.title || i.data.name || i.data.text || i.data.note || i.data.cat}</span><small>${NAMES[i.kind]}</small></li>`)}</ul>` : html`<p>${p ? 'Gerade nichts Neues' : 'Verbinde dich mit einer zweiten Person'}</p>` }; },
+  neu: (s) => { const p = S.partner(), l = p ? [...S.items.values()].filter((i) => !i.deleted && i.by === p.id && NAMES[i.kind]).sort((a, b) => b.at.localeCompare(a.at)).slice(0, s === 'l' ? 6 : 3) : []; return { cls: 'other', title: p ? `Neu von ${p.name}` : 'Zu zweit', to: p ? 'home' : 'einstellungen', body: l.length ? html`<ul class="nw">${l.map((i) => html`<li><span>${i.data.title || i.data.name || i.data.text || i.data.note}</span><small>${NAMES[i.kind]}</small></li>`)}</ul>` : html`<p>${p ? 'Gerade nichts Neues' : 'Verbinde dich mit einer zweiten Person'}</p>` }; },
 };
 function visTile(i) {
   const v = i.data, st = v.steps || [], n = st.filter((x) => x.done).length, im = okImg(v.img);
@@ -66,7 +61,6 @@ function visTile(i) {
 function itemTile(i, s) {
   const d = i.data;
   if (i.kind === 'vision') return visTile(i);
-  if (i.kind === 'saving') return { to: 'finanzen', title: d.name, ic: 'piggy-bank', body: html`<div class="fi"><div><strong>${Math.round((d.saved || 0) / d.goal * 100)} %</strong><small>${eur(d.saved || 0)} gespart</small></div></div><div class="prog"><i style="width:${Math.min(100, (d.saved || 0) / d.goal * 100)}%"></i></div>` };
   if (i.kind === 'metric') { const h = metricHead(i); return { to: `health/${i.id}`, title: d.name, ic: d.type === 'lauf' ? 'trophy' : 'activity', cls: 'white mt', body: html`<div class="fi"><div><strong>${h.big}</strong><small>${h.sub}</small></div></div>${line(h.v.slice(-20))}` }; }
   const open = openTasks(i.id), st = sections(i).includes('grade') ? gradeStats(gradesOf(i.id)) : null, ex = nextExam(i.id);
   const big = st?.avg ? [st.avg, 'Notenschnitt'] : [open.length, open.length === 1 ? 'offenes To-do' : 'offene To-dos'];
@@ -93,7 +87,7 @@ export default {
 
 function addSheet() {
   const has = new Set(layout().list.map((x) => x[0])), it = (kind) => S.all(kind).map((i) => `i:${i.id}`).filter((k) => !has.has(k));
-  const grp = [['Bereiche', Object.keys(BASE).filter((k) => !has.has(k) && (k !== 'neu' || S.partner()))], ['Ordner', it('folder')], ['Health-Rubriken', it('metric')], ['Vision', it('vision')], ['Sparziele', it('saving')]].filter((g) => g[1].length);
+  const grp = [['Bereiche', Object.keys(BASE).filter((k) => !has.has(k) && (k !== 'neu' || S.partner()))], ['Ordner', it('folder')], ['Health-Rubriken', it('metric')], ['Vision', it('vision')]].filter((g) => g[1].length);
   sheet({ title: 'Kachel dazu', body: grp.length ? html`${grp.map(([t, l]) => html`<div><h3>${t}</h3><div class="chips">${l.map((k) => html`<button type="button" class="chip" data-act="t-on" data-k="${k}">${icon('plus')}${nameOf(k)}</button>`)}</div></div>`)}` : html`<p>Alles, was du angelegt hast, liegt schon auf der Startseite.</p>` });
 }
 on({

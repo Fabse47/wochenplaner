@@ -1,7 +1,7 @@
 import { html, raw, today, monday, weekDays, add, day, wd } from '../util.js';
 import * as S from '../store.js';
 import { icon, tabs, tabOf, newScope, ui, on, btn, empty, by, sheet, f, scopeField, drop, tone } from '../ui.js';
-const SLOTS = [['morgens', 'Morgens', 'sunrise'], ['tags', 'Tagsüber', 'sun'], ['abends', 'Abends', 'sunset']];
+const SLOTS = [['ganztags', 'Ganztägig', 'sun-moon'], ['morgens', 'Morgens', 'sunrise'], ['tags', 'Tagsüber', 'sun'], ['abends', 'Abends', 'sunset']];
 const DAYS = [['1', 'Mo'], ['2', 'Di'], ['3', 'Mi'], ['4', 'Do'], ['5', 'Fr'], ['6', 'Sa'], ['0', 'So']];
 const due = (h, d) => !h.data.days?.length || h.data.days.includes(String(day(d).getDay()));
 export const did = (h, d, who = S.myId()) => !!S.get(`check:${h.id}:${who}:${d}`)?.data.on;

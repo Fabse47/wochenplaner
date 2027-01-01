@@ -5,7 +5,9 @@ import * as Y from './sync.js';
 import * as A from './apple.js';
 import { icon, ui, actions, forms, changes, on, onForm, submitSheet, sheet, f, btn, toast } from './ui.js';
 import home from './views/home.js';
-import tagebuch, { inputs } from './views/tagebuch.js';
+import tagebuch, { inputs as diary } from './views/tagebuch.js';
+import { inputs as gym, solo } from './views/gym.js';
+import * as Goo from './google.js';
 import * as G from './garmin.js';
 import * as P from './people.js';
 import { morph } from './morph.js';
@@ -14,11 +16,11 @@ import kalender from './views/kalender.js';
 import vision from './views/vision.js';
 import ordner, { folders, folderIcon, uniId } from './views/ordner.js';
 import routinen from './views/routinen.js';
-import finanzen from './views/finanzen.js';
 import health from './views/health.js';
 import einstellungen, { colorPick, accountForm, COLORS } from './views/einstellungen.js';
 
-const V = { home, kalender, vision, ordner, routinen, finanzen, health, tagebuch, einstellungen };
+const V = { home, kalender, vision, ordner, routinen, health, tagebuch, einstellungen };
+const inputs = { ...diary, ...gym };
 const root = document.documentElement, app = document.getElementById('app');
 const DEMO = !!globalThis.WP_DEMO;
 let open = false, obStep = 'ich';
@@ -28,7 +30,7 @@ const link = (to, ic, label, x = '') => { const cur = ui.route === to || (to !==
 const folder = (o) => link(`ordner/${o.id}`, folderIcon(o), o.data.name, o.scope === 'shared' ? html`<i class="dot" style="--c:${S.person(o.by).color}" title="Gemeinsam"></i>` : '');
 const rail = () => html`<nav class="rail ${open ? 'open' : ''}" aria-label="Bereiche"><button class="ibtn burger" data-act="rail" aria-expanded="${open}" aria-label="Leiste ${open ? 'einklappen' : 'ausklappen'}">${icon(open ? 'x' : 'menu')}</button>
   ${link('home', 'house', 'Home')}${link('kalender', 'calendar-days', 'Kalender')}${link('vision', 'sparkles', 'Vision 2027')}${folders().filter((o) => o.id === uniId()).map(folder)}
-  ${link('routinen', 'repeat', 'Routinen und Habits')}${link('finanzen', 'wallet', 'Finanzen')}${link('health', 'heart-pulse', 'Health')}${link('tagebuch', 'book-open', 'Tagebuch')}${link('einstellungen', 'settings', 'Einstellungen')}
+  ${link('routinen', 'repeat', 'Routinen und Habits')}${link('health', 'heart-pulse', 'Health')}${link('tagebuch', 'book-open', 'Tagebuch')}${link('einstellungen', 'settings', 'Einstellungen')}
   ${Y.configured && Y.state.user && Y.state.error ? html`<button data-act="sync-now" title="Nicht abgeglichen">${icon('cloud-off')}<span>Offline</span></button>` : ''}
   <hr>${folders().filter((o) => o.id !== uniId()).map(folder)}<button class="add" data-act="fo-new" title="Neuer Ordner">${icon('folder-plus')}<span>Neuer Ordner</span></button></nav>`;
 
@@ -45,6 +47,8 @@ const waiting = () => newbie() || !S.kv.me?.name || (obStep === 'konto' && !Y.st
 
 let queued = false;
 export const redraw = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; draw(); }); } };
+/** Sofort zeichnen, damit ein Feld noch im selben Tipp den Fokus bekommt. Nur dann öffnet das iPhone die Tastatur. */
+ui.now = () => draw();
 let shown = null;
 function draw(top) {
   theme();
@@ -56,7 +60,7 @@ function draw(top) {
   }
   const t = document.createElement('template'); t.innerHTML = out.s;
   const old = document.getElementById('main'); if (old && where !== shown) old.removeAttribute('id'); // andere Seite: frisch aufbauen
-  morph(app, t.content);
+  morph(app, t.content); app.classList.toggle('solo', where !== 'start' && solo(where));
   shown = where; view?.after?.();
   if (top) scrollTo(0, 0);
 }
@@ -132,12 +136,12 @@ new MutationObserver(() => draw()).observe(root, { attributes: true, attributeFi
   if (DEMO) return;
   // Nach Mitternacht oder nach längerer Pause mit dem richtigen Tag weitermachen
   let last = new Date().toDateString();
-  document.addEventListener('visibilitychange', () => { const n = new Date().toDateString(); if (!document.hidden && n !== last) { last = n; ui.day = ui.sel = ui.hd = ui.dd = ui.week = ui.month = null; draw(); } if (!document.hidden) { paint(); G.pull(); } });
+  document.addEventListener('visibilitychange', () => { const n = new Date().toDateString(); if (!document.hidden && n !== last) { last = n; ui.day = ui.sel = ui.hd = ui.gs = ui.dd = ui.week = ui.month = null; draw(); } if (!document.hidden) { paint(); G.pull(); Goo.ensure(); } });
   await Y.start({
     status: () => { if (ui.route === 'einstellungen' || Y.state.error) redraw(); },
     signedIn: async () => {
       if (newbie()) obStep = 'fertig'; else if (S.kv.me?.name) { obStep = 'fertig'; seed(); } else obStep = 'ich';
-      draw(true); await A.refreshStatus(); redraw(); A.retry(); await G.refresh(); redraw(); G.pull(); P.refresh();
+      draw(true); await A.refreshStatus(); redraw(); A.retry(); await G.refresh(); await Goo.refresh(); redraw(); G.pull(); P.refresh();
     },
     synced: () => A.retry(),
     recovery: () => sheet({ title: 'Neues Passwort', body: f.text('pw', 'Neues Passwort', '', 'type="password" autocomplete="new-password" minlength="8"'), onSave: async (d) => { if (d.pw.length < 8) throw new Error('Mindestens 8 Zeichen, bitte.'); try { await Y.newPassword(d.pw); } catch (e) { throw new Error(Y.explain(e)); } toast('Passwort geändert'); } }),

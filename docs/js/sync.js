@@ -133,5 +133,5 @@ async function pull() {
     const rows = await must(sb.from('items').select('*').in('id', need.slice(n, n + 40)));
     for (const r of rows) if (!dirty(r.id)) got.push({ id: r.id, kind: r.kind, scope: r.scope, by: r.created_by, at: r.created_at, deleted: r.deleted, data: r.data, rev: r.updated_at });
   }
-  S.accept(got, [...S.items.keys()].filter((id) => !server.has(id) && !dirty(id)));
+  S.accept(got.filter((i) => !dirty(i.id)), [...S.items.keys()].filter((id) => !server.has(id) && !dirty(id)));
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { adaptDay, spread, loadOf, capOf } from '../docs/js/planner.js';
 import { parseWhen } from '../docs/js/when.js';
-import { kw, cents, monday, html, add } from '../docs/js/util.js';
+import { kw, monday, html, add } from '../docs/js/util.js';
 const days = ['2027-01-04', '2027-01-05', '2027-01-06'];
 const t = (id, effort, day, x = {}) => ({ id, effort, day, mine: true, ...x });
 const apply = (ts, mv) => ts.map((x) => { const m = mv.find((y) => y.id === x.id); return m ? { ...x, day: m.to } : x; });
@@ -28,6 +28,5 @@ assert.deepEqual(p('Samstag Möbel anschauen'), ['2027-01-02', null, null, 'Möb
 assert.deepEqual(p('31.2. Quatsch').slice(0, 1), [null]);
 assert.deepEqual([kw('2026-12-29'), kw('2027-01-04'), kw('2027-06-15'), kw('2026-01-01')], [53, 1, 24, 1]);
 assert.equal(monday('2027-01-03'), '2026-12-28'); assert.equal(add('2027-03-28', 1), '2027-03-29');
-assert.deepEqual(['12,50', '1.234,56', '1.200', '7', '12.5'].map(cents), [1250, 123456, 120000, 700, 1250]);
 assert.equal(String(html`<b>${'<i>'}${[html`<u>${'"'}</u>`]}${false}</b>`), '<b>&lt;i&gt;<u>&quot;</u></b>');
-console.log('Planung, Datum, Beträge: alles in Ordnung');
+console.log('Planung, Datum: alles in Ordnung');

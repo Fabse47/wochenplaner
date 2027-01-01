@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "start": "npx --yes serve docs",
-    "test": "node tests/planner.test.mjs && node tests/garmin.test.mjs && node tests/merge.test.mjs"
+    "test": "node tests/planner.test.mjs && node tests/garmin.test.mjs && node tests/merge.test.mjs && node tests/google.test.mjs"
   },
   "devDependencies": { "ical.js": "2.2.1", "fast-xml-parser": "5.12.2" }
 }

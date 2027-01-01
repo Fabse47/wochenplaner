@@ -1,7 +1,8 @@
-// Termine: eigene und die aus dem Apple-Kalender
+// Termine: eigene und die aus Apple und Google
 import { html, raw, today, add, addMonth, isoTime, diff, day, iso, dShort } from './util.js';
 import * as S from './store.js';
 import * as A from './apple.js';
+import * as Goo from './google.js';
 import { icon, by, sheet, f, scopeField, on, toast, closeSheet, btn, ui } from './ui.js';
 
 const next = (d, rep, n) => {
@@ -26,15 +27,17 @@ function occurrences(e, from, to) {
 }
 /** Alle Termine im Zeitraum; Apple-Einträge, die wir selbst dort angelegt haben, erscheinen nur einmal. */
 export function eventsBetween(from, to, scope = 'alle') {
-  const out = [], own = new Set();
+  const out = [], own = new Set(), seen = new Set();
   for (const i of S.items.values()) {
     if (i.kind !== 'event') continue;
     own.add(i.id);
     if (i.deleted || (scope !== 'alle' && i.scope !== scope)) continue;
     for (const o of occurrences(i.data, from, to)) out.push({ ...o, id: i.id, scope: i.scope, by: i.by });
   }
-  for (const e of A.known()) {
+  for (const e of [...A.known(), ...Goo.known()]) {
     if (own.has(e.uid) || (scope !== 'alle' && e.scope !== scope)) continue;
+    // Derselbe Termin in zwei verbundenen Kalendern
+    const k = `${e.uid}|${e.start}`; if (e.google && seen.has(k)) continue; seen.add(k);
     if (e.start.slice(0, 10) <= to && e.end.slice(0, 10) >= from) out.push({ ...e, native: true });
   }
   return out.sort((a, b) => a.start.slice(0, 10).localeCompare(b.start.slice(0, 10)) || !!b.allDay - !!a.allDay || a.start.localeCompare(b.start));
@@ -43,7 +46,7 @@ export const onDay = (list, d) => list.filter((e) => e.start.slice(0, 10) <= d &
 const color = (e) => e.native ? (e.scope === 'shared' ? 'var(--ink2)' : S.kv.me.color) : S.person(e.by).color;
 export const evStyle = (e) => { const c = color(e); return raw(`style="--c:${/^(#[0-9a-f]{6}|var\(--ink2\))$/i.test(c) ? c : '#999999'}"`); };
 const time = (e, d) => e.allDay ? 'ganztägig' : e.start.slice(0, 10) < d ? `bis ${e.end.slice(11, 16)}` : e.start.slice(11, 16);
-export const eventRow = (e, d) => html`<li><button class="ev" data-act="ev-open" data-id="${e.id || ''}" data-uid="${e.uid || ''}" data-start="${e.start}" ${evStyle(e)}><time>${time(e, d)}</time><span class="evt"><b>${e.title}</b><small>${e.loc && html`<span>${e.loc}</span>`}${e.scope === 'shared' ? (e.native ? html`<span>Gemeinsam, aus Apple</span>` : by(e)) : ''}${e.scope === 'private' && e.native && html`<span>aus Apple</span>`}${e.apple?.state === 'pending' && html`<span class="hot">noch nicht in Apple</span>`}</small></span>${e.scope === 'private' ? icon('lock') : ''}</button></li>`;
+export const eventRow = (e, d) => html`<li><button class="ev" data-act="ev-open" data-id="${e.id || ''}" data-uid="${e.uid || ''}" data-start="${e.start}" ${evStyle(e)}><time>${time(e, d)}</time><span class="evt"><b>${e.title}</b><small>${e.loc && html`<span>${e.loc}</span>`}${e.scope === 'shared' ? (e.native ? html`<span>Gemeinsam, aus Apple</span>` : by(e)) : ''}${e.scope === 'private' && e.native && html`<span>aus ${e.google ? 'Google' : 'Apple'}</span>`}${e.apple?.state === 'pending' && html`<span class="hot">noch nicht in Apple</span>`}</small></span>${e.scope === 'private' ? icon('lock') : ''}</button></li>`;
 
 export async function afterPush(id, wasRepeat) {
   const i = S.get(id); if (!i || !A.linked(i.scope)) return;
@@ -59,7 +62,7 @@ export function eventSheet(e, def = {}, done) {
   const to = e?.scope || d.scope;
   sheet({
     title: e ? 'Termin' : 'Neuer Termin',
-    body: html`${locked && html`<p class="hint">Serientermin aus Apple. Ändern geht dort, hier siehst du ihn nur.</p>`}
+    body: html`${locked && html`<p class="hint">${e.google ? 'Termin aus Google.' : 'Serientermin aus Apple.'} Ändern geht dort, hier siehst du ihn nur.</p>`}
       ${f.text('title', 'Was?', src.title, 'maxlength="200"')}
       ${f.check('allDay', 'Ganztägig', src.allDay)}
       ${f.row(f.text('sd', 'Von', src.start.slice(0, 10), 'type="date"'), f.text('st', 'Uhrzeit', src.start.slice(11, 16) || '09:00', 'type="time"'))}
@@ -108,7 +111,7 @@ on({
     const { id, uid, start } = el.dataset;
     const i = id && S.get(id);
     if (i) return eventSheet({ ...i.data, id: i.id, scope: i.scope, by: i.by });
-    const n = A.known().find((x) => x.uid === uid && x.start === start);
+    const n = [...A.known(), ...Goo.known()].find((x) => x.uid === uid && x.start === start);
     if (n) eventSheet({ ...n, native: true });
   },
   'ev-new': (el) => eventSheet(null, { date: el.dataset.date || ui.sel || today(), x: { scope: el.dataset.scope || 'private' } }),
