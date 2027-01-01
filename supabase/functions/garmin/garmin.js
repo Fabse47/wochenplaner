@@ -62,7 +62,7 @@ export function garminClient({ key, token = '', tokenExp = 0, base = HOST }) {
         const h = x.hrvSummary || x, d = day(h.calendarDate);
         set(d, 'hrv', num(h.lastNightAvg)); set(d, 'hrvWeek', num(h.weeklyAvg)); set(d, 'hrvLow', num(h.baseline?.balancedLow)); set(d, 'hrvHigh', num(h.baseline?.balancedUpper));
       } });
-      jobs.push(async () => { for (const x of rows(await get(`/metrics-service/metrics/maxmet/daily/${a}/${b}`))) { const g = x.generic || {}; set(day(g.calendarDate), 'vo2', round(num(g.vo2MaxPreciseValue) || num(g.vo2MaxValue) || undefined, 1)); } });
+      jobs.push(async () => { for (const x of rows(await get(`/metrics-service/metrics/maxmet/daily/${a}/${b}`))) { const g = x.generic?.calendarDate ? x.generic : x.cycling || {}; set(day(g.calendarDate), 'vo2', round(num(g.vo2MaxPreciseValue) || num(g.vo2MaxValue) || undefined, 1)); } });
     }
     jobs.push(async () => { const f = await get(`/fitnessage-service/fitnessage/v2/${to}`), v = num(f?.fitnessAge); if (v) { set(to, 'fitAge', round(v)); set(to, 'age', num(f.chronologicalAge)); } });
     jobs.push(async () => { for (const x of rows(await get(`/weight-service/weight/range/${from}/${to}`, { includeAll: 'false' }))) {
@@ -70,6 +70,7 @@ export function garminClient({ key, token = '', tokenExp = 0, base = HOST }) {
     } });
     jobs.push(async () => { for (const x of rows(await get('/activitylist-service/activities/search/activities', { start: 0, limit: 100, startDate: from, endDate: to }))) {
       const d = day(x.startTimeLocal); if (!d || d < from || d > to || !x.activityId) continue;
+      if (num(x.vO2MaxValue) && !at(d).vo2) set(d, 'vo2', round(num(x.vO2MaxValue), 1));
       (at(d).acts ||= []).push({ id: String(x.activityId), name: String(x.activityName || '').slice(0, 80), type: String(x.activityType?.typeKey || ''), km: round((num(x.distance) || 0) / 1000, 2), sec: round(num(x.duration) || 0), hr: num(x.averageHR), max: num(x.maxHR), load: round(num(x.activityTrainingLoad)) });
     } });
     let ok = 0, last = null;

@@ -1,6 +1,6 @@
 # Wochenplaner
 
-Eine PWA für zwei: Startseite mit Kacheln, Kalender mit Wochenplanung nach Energie, Vision 2027, Uni mit Noten, Routinen, Health mit Gym-Tracker, Tagebuch mit Fotos und eigene Ordner.
+Eine PWA für zwei: Startseite mit Kacheln, Kalender mit Wochenplanung nach Energie, Vision 2027, Uni mit Noten, Routinen, gemeinsamer Finanzplaner, Health mit Gym-Tracker, Tagebuch mit Fotos und eigene Ordner.
 Die App selbst liegt auf GitHub Pages. Geteilte Daten und die Brücken zu Apple-Kalender, Google-Kalender und Garmin laufen über ein eigenes, kostenloses Supabase-Projekt.
 
 ## Wie der Abgleich funktioniert
@@ -57,8 +57,10 @@ Aufgaben kosten 1 (leicht), 2 (mittel) oder 3 (anstrengend). Mehr Energie holt o
 
 - **Wer sieht was:** Privates sieht nur, wer es angelegt hat. Das setzt die Datenbank durch, nicht nur die Oberfläche. Wer das Supabase-Projekt verwaltet, kann im Dashboard aber technisch alles lesen.
 - **Apple-Passwort:** Ein app-spezifisches Passwort gilt nicht nur für den Kalender. Es lässt sich bei Apple jederzeit einzeln widerrufen.
-- **Garmin:** Die App nutzt die offizielle Personal API, sie kann nur lesen. Beim ersten Mal kommen drei Monate, danach holt die App beim Öffnen neue Werte, höchstens alle 30 Minuten. Der Schlüssel läuft je nach Auswahl nach 30 Tagen bis einem Jahr ab. Garmin erlaubt nur private, nicht kommerzielle Nutzung.
-- **Tagesform:** Garmins „Training Readiness“ gibt es nicht über die Schnittstelle. Die App vergleicht deshalb Schlaf, Herzfrequenzvariabilität, Ruhepuls und Body Battery mit deinen letzten 28 Tagen. Die Regel steht in `docs/js/form.js`. Das ist eine Orientierung, keine medizinische Aussage.
+- **Garmin:** Die App nutzt die offizielle Personal API, sie kann nur lesen. Beim ersten Mal kommen drei Monate, dann nach und nach ein ganzes Jahr. Danach holt die App beim Öffnen neue Werte, höchstens alle 30 Minuten. Der Schlüssel läuft je nach Auswahl nach 30 Tagen bis einem Jahr ab. Garmin erlaubt nur private, nicht kommerzielle Nutzung.
+- **Fitness:** Garmins „Training Readiness“ gibt es nicht über die Schnittstelle. Die App bewertet deshalb Schlaf, Herzfrequenzvariabilität, Ruhepuls und Body Battery der letzten sieben Tage, zum Teil im Vergleich mit den vier Wochen davor. Die Regel steht in `docs/js/form.js`. Das ist eine Orientierung, keine medizinische Aussage.
+- **Trends:** Die App lädt nach und nach ein Jahr Garmin-Werte. Ein Trend wird nur genannt, wenn er sich klar vom normalen Auf und Ab abhebt (`docs/js/trends.js`).
+- **Finanzplaner:** Ein gemeinsamer Topf. Die monatliche Rate zählt am Zahltag von selbst dazu, eine geänderte Rate gilt ab dem nächsten Tag. Die App rechnet nur mit, sie bewegt kein Geld (`docs/js/pot.js`).
 - **Workouts:** Was Garmin aufzeichnet (Gym, Fahrrad, Laufen, Fußball und mehr), zählt von selbst als Check-in, ab 10 Minuten und ohne Spaziergänge. Ein Krafttraining der Uhr und ein Training in der App am selben Tag gelten als eins. Die Regeln stehen in `docs/js/acts.js`. Ein laufendes Training wird ständig gespeichert und lässt sich nach einem Neustart oder auf einem anderen Gerät fortsetzen. Gewichte sind mit dem letzten Training vorbelegt, außer du änderst danach das Gewicht im Plan.
 - **Fotos:** Jedes Foto wird verkleinert und einzeln gespeichert, mit höchstens 350 kB. Im kostenlosen Supabase-Tarif ist Platz für 500 MB.
 - **Privat:** Health, Workouts, Energie, Tagebuch und die Anordnung der Kacheln sind immer privat.
@@ -74,7 +76,7 @@ Kein Build-Schritt, reines JavaScript in `docs/`.
 
 ```bash
 npm start    # lokal ansehen
-npm test     # Planung, Datumserkennung, Garmin, Google, Tagesform, Zusammenführen
+npm test     # Planung, Datumserkennung, Garmin, Google, Fitness, Trends, Topf, Zusammenführen
 ```
 
 `tests/caldav.test.mjs` prüft die Kalender-Brücke gegen einen lokalen [Radicale](https://radicale.org)-Server (Port 5232, Nutzer `mia`, Passwort `geheim`), vorher `npm install`.

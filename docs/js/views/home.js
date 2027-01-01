@@ -1,5 +1,5 @@
 // Startseite: Landschaft oben, darunter frei anordenbare Kacheln
-import { html, raw, today, monday, add, relDay, diff, okImg, fmt } from '../util.js';
+import { html, raw, today, monday, add, relDay, diff, okImg, fmt, eur } from '../util.js';
 import * as S from '../store.js';
 import { icon, energyPick, btn, by, ui, on, sheet, dots } from '../ui.js';
 import { weekTasks } from '../tasks.js';
@@ -9,11 +9,12 @@ import { folders, folderIcon, uniId, sections, openTasks, gradeStats, gradesOf, 
 import { metrics, metricHead, line, healthVal, nf } from './health.js';
 import * as G from '../garmin.js';
 import { todayForm, formWord } from './koerper.js';
+import { summary as gold } from './finanzen.js';
 import { entry, entries } from './tagebuch.js';
 import { mountSky, paint, SEASONS, season } from '../sky.js';
 
 const BASE = { energie: ['Energie', 'battery', ['m']], heute: ['Aufgaben heute', 'list-todo', ['l', 'm']], kalender: ['Kalender', 'calendar-days', ['s', 'm', 'l']], tagebuch: ['Tagebuch', 'book-open', ['s', 'm']], vision: ['Vision 2027', 'sparkles', ['s', 'm', 'l']],
-  routinen: ['Routinen', 'repeat', ['m', 's', 'l']], health: ['Health', 'heart-pulse', ['s', 'm']], neu: ['Neu', 'users', ['m', 'l']] };
+  routinen: ['Routinen', 'repeat', ['m', 's', 'l']], health: ['Health', 'heart-pulse', ['s', 'm']], finanzen: ['Finanzplaner', 'rainbow', ['s', 'm']], neu: ['Neu', 'users', ['m', 'l']] };
 const ITEM = { folder: ['s', 'm'], metric: ['s', 'm'], vision: ['s', 'm', 'l'] };
 const layId = () => S.dayId('layout', 'home');
 const item = (k) => k.startsWith('i:') ? S.get(k.slice(2)) : null;
@@ -21,7 +22,7 @@ const sizes = (k) => BASE[k]?.[2] || ITEM[item(k)?.kind] || ['s'];
 /** Reihenfolge und Größen. Neue Ordner und Rubriken kommen von selbst dazu, bis man sie entfernt. */
 function layout() {
   const l = S.get(layId())?.data, off = new Set(l?.off || []), uni = `i:${uniId()}`;
-  const list = (l?.tiles || [['energie', 'm'], ['heute', 'l'], ['kalender', 's'], [uni, 's'], ['tagebuch', 's'], ['vision', 's'], ['routinen', 'm'], ['health', 's']]).filter(([k]) => BASE[k] || ITEM[item(k)?.kind]);
+  const list = (l?.tiles || [['energie', 'm'], ['heute', 'l'], ['kalender', 's'], [uni, 's'], ['tagebuch', 's'], ['vision', 's'], ['routinen', 'm'], ['health', 's'], ['finanzen', 's']]).filter(([k]) => BASE[k] || ITEM[item(k)?.kind]);
   const has = new Set(list.map((x) => x[0]));
   for (const k of [...folders(), ...metrics()].map((i) => `i:${i.id}`)) if (!has.has(k) && !off.has(k)) list.push([k, 's']);
   if (S.partner() && !has.has('neu') && !off.has('neu')) list.push(['neu', 'm']);
@@ -32,7 +33,7 @@ const store = (list, off) => S.put('layout', { tiles: list, off }, 'private', la
 const row = (i) => html`<li class="${i.t.done ? 'done' : ''}" style="--c:${S.person(i.by).color}"><button class="box" role="checkbox" aria-checked="${!!i.t.done}" aria-label="${i.t.title} erledigt" data-act="task-done" data-id="${i.id}">${icon('check')}</button><button class="tt" data-act="task-edit" data-id="${i.id}">${i.t.title}</button></li>`;
 const ev = (e, d) => html`<li class="te" ${evStyle(e)}><time>${d && e.start.slice(0, 10) !== today() ? relDay(e.start.slice(0, 10)).replace(/,.*/, '') : ''} ${e.allDay ? '' : e.start.slice(11, 16)}</time><span>${e.title}</span></li>`;
 const ring = (a, b) => html`<span class="ring" style="--p:${b ? a / b * 100 : 0}%"><b>${a}<small>/${b}</small></b></span>`;
-const NAMES = { task: 'Aufgabe', event: 'Termin', vision: 'Vision', folder: 'Ordner', note: 'Notiz', link: 'Link', habit: 'Routine', wnote: 'Notiz', grade: 'Note' };
+const NAMES = { task: 'Aufgabe', event: 'Termin', vision: 'Vision', folder: 'Ordner', note: 'Notiz', link: 'Link', habit: 'Routine', wnote: 'Notiz', grade: 'Note', potmove: 'Finanzplaner' };
 
 const T = {
   energie: () => ({ to: 'kalender', body: html`<div class="up">${energyPick(today(), S.energyOf(today()))}</div>`, title: 'Wie viel Energie hast du heute?' }),
@@ -49,10 +50,11 @@ const T = {
   routinen: (s) => { const h = dueHabits(today()), n = h.filter((x) => did(x, today())).length, max = s === 'l' ? 6 : 2; return { to: 'routinen', body: html`<div class="ro">${ring(n, h.length)}${s !== 's' && html`<ul class="tk up">${[...h].sort((a, b) => did(a, today()) - did(b, today())).slice(0, max).map((x) => html`<li class="${did(x, today()) ? 'done' : ''}" style="--c:${S.person(x.by).color}"><button class="box" role="checkbox" aria-checked="${did(x, today())}" aria-label="${x.data.title}" data-act="hab-check" data-id="${x.id}" data-d="${today()}">${icon('check')}</button><span class="tt">${x.data.title}</span></li>`)}</ul>`}</div>` }; },
   health: (s) => {
     const d = today(), g = G.dayOf(d), sl = healthVal(d, 'sleep'), w = healthVal(d, 'water'), mv = healthVal(d, 'move');
-    const fo = todayForm(), f = [fo != null && [formWord(fo), 'Tagesform'], sl != null && [nf(sl), 'Std. Schlaf'], g.steps != null && [nf(g.steps), 'Schritte'], g.battery != null && [nf(g.battery), 'Body Battery'], w != null && [nf(w), 'Gläser Wasser'], mv != null && [nf(mv), 'Min. bewegt']].filter(Boolean).slice(0, s === 's' ? 2 : 4);
+    const fo = todayForm(), f = [fo != null && [formWord(fo), 'Fitness'], sl != null && [nf(sl), 'Std. Schlaf'], g.steps != null && [nf(g.steps), 'Schritte'], g.battery != null && [nf(g.battery), 'Body Battery'], w != null && [nf(w), 'Gläser Wasser'], mv != null && [nf(mv), 'Min. bewegt']].filter(Boolean).slice(0, s === 's' ? 2 : 4);
     return { to: 'health', cls: 'white', body: f.length ? html`<div class="hf ${s}">${f.map(([b, l]) => html`<div><strong>${b}</strong><small>${l}</small></div>`)}</div>` : html`<p>Heute noch nichts eingetragen</p>` };
   },
-  neu: (s) => { const p = S.partner(), l = p ? [...S.items.values()].filter((i) => !i.deleted && i.by === p.id && NAMES[i.kind]).sort((a, b) => b.at.localeCompare(a.at)).slice(0, s === 'l' ? 6 : 3) : []; return { cls: 'other', title: p ? `Neu von ${p.name}` : 'Zu zweit', to: p ? 'home' : 'einstellungen', body: l.length ? html`<ul class="nw">${l.map((i) => html`<li><span>${i.data.title || i.data.name || i.data.text || i.data.note}</span><small>${NAMES[i.kind]}</small></li>`)}</ul>` : html`<p>${p ? 'Gerade nichts Neues' : 'Verbinde dich mit einer zweiten Person'}</p>` }; },
+  finanzen: () => { const g = gold(); return { to: 'finanzen', cls: 'gold', body: g ? html`<strong>${eur(g.bal)}</strong><small>${g.own ? `von ${eur(g.goal)}` : 'im gemeinsamen Topf'}</small><div class="prog"><i style="width:${Math.min(100, Math.max(0, g.bal / g.goal * 100))}%"></i></div>` : html`<p>Legt euren Goldtopf an</p>` }; },
+  neu: (s) => { const p = S.partner(), l = p ? [...S.items.values()].filter((i) => !i.deleted && i.by === p.id && NAMES[i.kind]).sort((a, b) => b.at.localeCompare(a.at)).slice(0, s === 'l' ? 6 : 3) : []; return { cls: 'other', title: p ? `Neu von ${p.name}` : 'Zu zweit', to: p ? 'home' : 'einstellungen', body: l.length ? html`<ul class="nw">${l.map((i) => html`<li><span>${i.data.title || i.data.name || i.data.text || i.data.note || (i.data.type === 'aus' ? 'Auszahlung' : 'Zusatzzahlung')}</span><small>${NAMES[i.kind]}</small></li>`)}</ul>` : html`<p>${p ? 'Gerade nichts Neues' : 'Verbinde dich mit einer zweiten Person'}</p>` }; },
 };
 function visTile(i) {
   const v = i.data, st = v.steps || [], n = st.filter((x) => x.done).length, im = okImg(v.img);

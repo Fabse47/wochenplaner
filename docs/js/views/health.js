@@ -2,12 +2,10 @@ import { html, raw, today, add, relDay, dLong, fmt, diff } from '../util.js';
 import * as S from '../store.js';
 import * as G from '../garmin.js';
 import * as gym from './gym.js';
-import { kindOf } from '../acts.js';
 import * as K from './koerper.js';
 import { drawAll } from '../chart.js';
 import { icon, ui, on, energyPick, btn, sheet, f, drop, toast, empty } from '../ui.js';
 const MOOD = ['Mies', 'Geht so', 'Okay', 'Gut', 'Super'];
-const WATCH = [['steps', 'Schritte', ''], ['move', 'Aktive Minuten', ''], ['battery', 'Body Battery', ''], ['stress', 'Stress', ''], ['kcal', 'Aktiv verbrannt', 'kcal'], ['vo2', 'VO₂max', ''], ['fitAge', 'Fitnessalter', 'Jahre']];
 export const log = (d) => S.get(S.dayId('health', d))?.data || {};
 export const setLog = (d, x) => S.put('health', { ...log(d), ...x }, 'private', S.dayId('health', d));
 /** Wasser trägt man selbst ein, alles andere kommt von Garmin. Ältere eigene Einträge zählen nur, wenn die Uhr für den Tag nichts hat. */
@@ -41,13 +39,10 @@ export default {
     if (id === 'workouts' || id?.startsWith('workouts/')) return gym.render(id.slice(9));
     if (id === 'schlaf') return K.sleepPage(); if (id === 'puls') return K.pulsePage();
     if (id) return detail(id);
-    const now = today(), d = (ui.hd ||= now), g = G.dayOf(d), st = G.status(), w = WATCH.filter(([k]) => g[k] != null);
+    const now = today(), d = (ui.hd ||= now), st = G.status();
     return html`<header class="top wrap"><div class="nav"><button class="ibtn" data-act="h-day" data-n="-1" aria-label="Tag zurück">${icon('chevron-left')}</button><div><h1>Health</h1><p>${d === now ? `Heute, ${dLong(d)}` : dLong(d)}</p></div><button class="ibtn" data-act="h-day" data-n="1" aria-label="Tag vor" ${raw(d >= now ? 'disabled' : '')}>${icon('chevron-right')}</button></div><p class="priv">${icon('lock')}Das hier siehst nur du.</p></header>
-    <div class="wrap hv">${K.cards()}${gym.card()}${water(d)}
-    <section class="ask"><div class="sub"><h2>Von der Uhr</h2>${st?.connected && html`<button class="lnk" data-act="g-sync">${icon('refresh-cw')}${G.busy ? 'Holt Werte' : 'Neu holen'}</button>`}</div>
-      ${w.length ? html`<div class="watch">${w.map(([k, l, u]) => html`<div><span>${l}</span><b>${nf(g[k])}</b>${u && html`<small>${u}</small>`}</div>`)}</div>` : html`<p class="hint">${G.error ? G.error.message : st?.connected ? 'Für diesen Tag hat Garmin noch nichts geschickt.' : 'Mit deinem Garmin-Schlüssel kommen Schritte, Schlaf, Ruhepuls, Body Battery, Gewicht und Läufe von selbst.'}</p>`}
-      ${g.acts?.length ? html`<ul class="plain">${g.acts.map((a) => html`<li><span class="act">${icon(kindOf(a.type).icon)}<span><b>${kindOf(a.type).label}</b><small>${[a.km ? `${nf(a.km)} km` : '', a.sec ? dur(a.sec) : '', /run/.test(a.type) ? pace(a) : '', a.hr ? `Puls ${a.hr}${a.max ? `, höchster ${a.max}` : ''}` : ''].filter(Boolean).join(', ')}</small></span></span></li>`)}</ul>` : ''}
-      ${!st?.connected ? btn('go', 'Garmin verbinden', 'watch', '', { to: 'einstellungen' }) : ''}</section>
+    <div class="wrap hv">${K.cards()}${gym.card()}${gym.weekCard()}${K.history()}${water(d)}
+    ${!st?.connected ? html`<section class="bc"><h2>Garmin verbinden</h2><p>Dann kommen Schlaf, Puls, Fitness und deine Workouts von selbst.</p>${btn('go', 'Garmin verbinden', 'watch', 'pri', { to: 'einstellungen' })}</section>` : G.allDays().length ? '' : html`<section class="bc"><p class="hint">${G.error ? G.error.message : G.busy ? 'Holt gerade deine Garmin-Werte.' : 'Garmin hat noch keine Werte geschickt.'}</p></section>`}
     <section class="ask"><h2>Stimmung</h2>${moodPick(d)}</section><section class="ask"><h2>Energie</h2>${energyPick(d, S.energyOf(d))}</section></div>`;
   },
   after: () => { gym.after(); drawAll(); },

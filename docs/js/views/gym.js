@@ -31,6 +31,11 @@ export function card() {
   return html`<section class="gf" data-key="gym"><div class="sub"><h2>Workouts</h2>${btn('go', 'Übersicht', '', 'soft', go(''))}</div><p>${nums(n)}</p>${barbell(n)}${chips(w)}
     ${a ? btn('go', a.editing ? 'Weiter bearbeiten' : 'Training fortsetzen', 'play', 'white', go('training')) : btn('g-pick', 'Gym-Session starten', 'play', 'white')}</section>`;
 }
+/** Kachel mit allem, was diese Woche zusammengekommen ist */
+export function weekCard() {
+  const m = monday(today()), l = Gym.done().filter((s) => s.date >= m), w = l.filter(counts), min = w.reduce((a, s) => a + s.min, 0), km = w.reduce((a, s) => a + s.km, 0);
+  return html`<section class="bc wo" data-key="wo"><div class="sub"><h2>Workouts diese Woche</h2><small>${w.length ? [min >= 60 ? `${Math.floor(min / 60)} Std. ${min % 60} Min.` : `${min} Min.`, km >= 1 && `${de(Math.round(km))} km`].filter(Boolean).join(', ') : ''}</small></div>${l.length ? html`<ul class="plain">${l.map((s) => actRow(s, true))}</ul>` : html`<p class="hint">Noch nichts. Was deine Uhr aufzeichnet, steht hier von selbst.</p>`}</section>`;
+}
 const head = (v) => html`<header class="top wrap"><div class="nav"><button class="ibtn" data-act="go" data-to="health" aria-label="Zurück zu Health">${icon('arrow-left')}</button><div><h1>Workouts</h1></div></div><div class="tabs gt" role="tablist">${TABS.map(([k, l]) => html`<button role="tab" aria-selected="${k === v}" data-act="go" data-to="${k ? `${B}/${k}` : B}">${l}</button>`)}</div></header>`;
 export function render(sub) {
   const v = V[sub] ? sub : '';

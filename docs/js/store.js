@@ -83,7 +83,7 @@ export function adopt(id) {
 /** Alles auf diesem Gerät entfernen. end: danach nichts mehr speichern, auch nicht aus einem laufenden Abgleich. */
 export async function wipe(end) {
   items.clear();
-  Object.assign(kv, { me: null, people: {}, code: null, dirty: {}, applePending: [], apple: null, appleMonths: null, garmin: null, garminHeart: null, google: null, googleEvents: null, persons: null, meDirty: false });
+  Object.assign(kv, { me: null, people: {}, code: null, dirty: {}, applePending: [], apple: null, appleMonths: null, garmin: null, garminHeart: null, garminYear: false, google: null, googleEvents: null, persons: null, meDirty: false });
   const d = db; if (end) db = null;
   if (d) await new Promise((ok) => { try { const t = d.transaction(['items', 'kv'], 'readwrite'); t.objectStore('items').clear(); t.objectStore('kv').clear(); t.oncomplete = t.onerror = t.onabort = ok; } catch { ok(); } });
 }

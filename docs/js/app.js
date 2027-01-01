@@ -16,10 +16,11 @@ import kalender from './views/kalender.js';
 import vision from './views/vision.js';
 import ordner, { folders, folderIcon, uniId } from './views/ordner.js';
 import routinen from './views/routinen.js';
+import finanzen from './views/finanzen.js';
 import health from './views/health.js';
 import einstellungen, { colorPick, accountForm, COLORS } from './views/einstellungen.js';
 
-const V = { home, kalender, vision, ordner, routinen, health, tagebuch, einstellungen };
+const V = { home, kalender, vision, ordner, routinen, finanzen, health, tagebuch, einstellungen };
 const inputs = { ...diary, ...gym };
 const root = document.documentElement, app = document.getElementById('app');
 const DEMO = !!globalThis.WP_DEMO;
@@ -30,7 +31,7 @@ const link = (to, ic, label, x = '') => { const cur = ui.route === to || (to !==
 const folder = (o) => link(`ordner/${o.id}`, folderIcon(o), o.data.name, o.scope === 'shared' ? html`<i class="dot" style="--c:${S.person(o.by).color}" title="Gemeinsam"></i>` : '');
 const rail = () => html`<nav class="rail ${open ? 'open' : ''}" aria-label="Bereiche"><button class="ibtn burger" data-act="rail" aria-expanded="${open}" aria-label="Leiste ${open ? 'einklappen' : 'ausklappen'}">${icon(open ? 'x' : 'menu')}</button>
   ${link('home', 'house', 'Home')}${link('kalender', 'calendar-days', 'Kalender')}${link('vision', 'sparkles', 'Vision 2027')}${folders().filter((o) => o.id === uniId()).map(folder)}
-  ${link('routinen', 'repeat', 'Routinen und Habits')}${link('health', 'heart-pulse', 'Health')}${link('tagebuch', 'book-open', 'Tagebuch')}${link('einstellungen', 'settings', 'Einstellungen')}
+  ${link('routinen', 'repeat', 'Routinen und Habits')}${link('finanzen', 'rainbow', 'Finanzplaner')}${link('health', 'heart-pulse', 'Health')}${link('tagebuch', 'book-open', 'Tagebuch')}${link('einstellungen', 'settings', 'Einstellungen')}
   ${Y.configured && Y.state.user && Y.state.error ? html`<button data-act="sync-now" title="Nicht abgeglichen">${icon('cloud-off')}<span>Offline</span></button>` : ''}
   <hr>${folders().filter((o) => o.id !== uniId()).map(folder)}<button class="add" data-act="fo-new" title="Neuer Ordner">${icon('folder-plus')}<span>Neuer Ordner</span></button></nav>`;
 
