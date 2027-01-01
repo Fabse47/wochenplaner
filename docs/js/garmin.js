@@ -23,7 +23,7 @@ let tried = false;
 export async function pull(force) {
   const st = status(); if (!st?.connected || busy) return;
   // Ältere Tage haben noch keine Schlafphasen und keinen Normalbereich: einmal drei Monate nachladen
-  const full = !tried && !allDays().some((d) => d.v >= 2); if (full) tried = true;
+  const full = !tried && (!allDays().length || allDays().some((d) => !(d.v >= 2))); if (full) tried = true;
   if (!force && !full && st.last && Date.now() - Date.parse(st.last) < 30 * 60e3) return;
   busy = true; S.changed();
   try { await call('sync', { today: today(), full }); error = null; await refresh(); await sync(); } catch (e) { error = e; }
