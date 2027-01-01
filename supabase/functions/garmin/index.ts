@@ -27,16 +27,28 @@ serve(async (uid, b) => {
     case 'sync': {
       if (!acc) throw new AppError('garmin_off');
       if (!valid(b.today)) throw new AppError('range');
-      // Beim ersten Mal vier Wochen, danach die letzten Tage (die Uhr liefert oft nach).
-      const gap = acc.last_sync ? Math.ceil((Date.now() - Date.parse(acc.last_sync)) / 864e5) + 2 : 27;
+      // Beim ersten Mal drei Monate, danach die letzten Tage (die Uhr liefert oft nach).
+      const gap = acc.last_sync && !b.full ? Math.ceil((Date.now() - Date.parse(acc.last_sync)) / 864e5) + 2 : 83;
       const from = plus(b.today, -Math.min(83, Math.max(2, gap)));
       const c = garminClient({ key: await unseal(acc.secret), token: acc.token ? await unseal(acc.token) : undefined, tokenExp: Number(acc.token_exp) || 0 });
       const days = await c.days(from, b.today);
-      const rows = Object.entries(days).map(([date, v]) => ({ id: `garmin:${uid}:${date}`, kind: 'garmin', scope: 'private', created_by: uid, data: { date, ...(v as object) }, deleted: false }));
+      // Vorhandene Werte bleiben stehen, wenn Garmin diesmal etwas nicht geliefert hat. Unverändertes wird nicht neu geschrieben.
+      const ids = Object.keys(days).map((date) => `garmin:${uid}:${date}`), { data: old, error: e0 } = await admin.from('items').select('id,data').in('id', ids);
+      if (e0) throw e0;
+      const had = new Map((old ?? []).map((x) => [x.id, x.data])), flat = (o: any) => JSON.stringify(Object.entries(o ?? {}).sort(([p], [q]) => (p < q ? -1 : 1)));
+      const rows = Object.entries(days).map(([date, v]) => ({ id: `garmin:${uid}:${date}`, kind: 'garmin', scope: 'private', created_by: uid, data: { ...had.get(`garmin:${uid}:${date}`), date, ...(v as object), v: 2 }, deleted: false })).filter((r) => flat(r.data) !== flat(had.get(r.id)));
       if (rows.length) { const { error } = await admin.from('items').upsert(rows); if (error) throw error; }
       const s = c.session();
       await admin.from('garmin_accounts').update({ token: await seal(s.token!), token_exp: Math.round(s.exp), last_sync: new Date().toISOString() }).eq('user_id', uid);
       return { days: rows.length };
+    }
+    case 'heart': {
+      if (!acc) throw new AppError('garmin_off');
+      if (!valid(b.date)) throw new AppError('range');
+      const c = garminClient({ key: await unseal(acc.secret), token: acc.token ? await unseal(acc.token) : undefined, tokenExp: Number(acc.token_exp) || 0 });
+      const r = await c.heart(b.date), s = c.session();
+      if (s.exp !== Number(acc.token_exp)) await admin.from('garmin_accounts').update({ token: await seal(s.token!), token_exp: Math.round(s.exp) }).eq('user_id', uid);
+      return r;
     }
   }
   throw new AppError('unknown_action');

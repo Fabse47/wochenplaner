@@ -3,6 +3,7 @@ import { html, raw, today, add, addMonth, monday, weekDays, day, wd, fmt, dLong,
 import * as S from '../store.js';
 import * as Gym from '../gym.js';
 import { icon, ui, on, onChange, btn, sheet, closeSheet, confirmSheet, f, toast } from '../ui.js';
+import { plots, box, overDays } from '../chart.js';
 import { shots, addShots, shotGrid, lists, dropShot } from '../photos.js';
 const { de, pl, setText } = Gym, B = 'health/workouts';
 const short = (d, o = { day: 'numeric', month: 'short' }) => fmt(d, o), inp = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
@@ -76,7 +77,7 @@ const V = {
       const p = points(), mt = Gym.METRICS[k], a = p[0], l = p[p.length - 1], df = l && l.v - a.v;
       body = html`${f.select('gx', 'Übung', ui.gx, ids.map((i) => [i, ex[i]]), 'data-change="gx"')}
       <div class="span seg">${Object.entries(Gym.METRICS).map(([x, v]) => html`<button data-act="g-metric" data-k="${x}" aria-pressed="${x === k}">${x === 'orm' ? '1RM' : v[0]}</button>`)}</div>
-      ${l ? html`<p class="gbig"><b>${de(l.v)} ${mt[1] || 'Wdh.'}</b><span class="hint">${p.length > 1 ? `${df > 0 ? '+' : df < 0 ? '−' : '±'}${de(Math.abs(df))} seit ${short(a.d, { day: 'numeric', month: 'short', year: 'numeric' })}` : `am ${short(l.d)}`}</span></p><div class="gchart" id="g-chart" data-keep><svg role="img" aria-label="${mt[0]} im Verlauf"></svg></div>` : html`<p class="hint gap">In diesem Zeitraum gibt es keine Einträge.</p>`}
+      ${l ? html`<p class="gbig"><b>${de(l.v)} ${mt[1] || 'Wdh.'}</b><span class="hint">${p.length > 1 ? `${df > 0 ? '+' : df < 0 ? '−' : '±'}${de(Math.abs(df))} seit ${short(a.d, { day: 'numeric', month: 'short', year: 'numeric' })}` : `am ${short(l.d)}`}</span></p>${raw(box('gym', `${mt[0]} im Verlauf`))}` : html`<p class="hint gap">In diesem Zeitraum gibt es keine Einträge.</p>`}
       <div class="span seg">${[[90, '3 Monate'], [365, '1 Jahr'], [0, 'Alles']].map(([d, t]) => html`<button data-act="g-range" data-n="${d}" aria-pressed="${d === r}">${t}</button>`)}</div>
       ${k === 'orm' && html`<p class="hint">1RM ist das geschätzte Maximum für eine Wiederholung (Epley-Formel).</p>`}
       <details><summary>Werte als Tabelle</summary><table class="gtab"><thead><tr><th>Tag</th><th>${mt[0]}</th></tr></thead><tbody>${[...p].reverse().map((x) => html`<tr><td>${short(x.d, { day: 'numeric', month: 'short', year: 'numeric' })}</td><td>${de(x.v)} ${mt[1]}</td></tr>`)}</tbody></table></details>`;
@@ -99,29 +100,10 @@ const V = {
 };
 const names = () => html`<datalist id="g-names">${[...new Set([...Object.values(Gym.exercises()), ...Gym.COMMON])].map((n) => html`<option value="${n}"></option>`)}</datalist>`;
 lists.gym = (d) => ({ list: d ? shots('gphoto').filter((p) => p.date === d) : shots('gphoto').reverse(), del: dropShot });
+plots.gym = () => overDays(points(), Gym.METRICS[ui.gm][1] || 'Wdh.');
 const points = () => { const p = Gym.series(ui.gx, ui.gm), min = ui.gr && add(today(), -ui.gr); return min ? p.filter((x) => x.d >= min) : p; };
 
-/** Verlaufskurve mit Achse und Werten zum Antippen */
-function chart() {
-  const box = document.getElementById('g-chart'); if (!box) return;
-  const svg = box.querySelector('svg'), p = points(), W = svg.clientWidth, H = svg.clientHeight, unit = Gym.METRICS[ui.gm][1]; if (!p.length || !W) return;
-  let lo = Math.min(...p.map((x) => x.v)), hi = Math.max(...p.map((x) => x.v)); const step = Math.max(hi - lo, hi * 0.1, 4) / 3, mag = 10 ** Math.floor(Math.log10(step)), st = [1, 2, 2.5, 5, 10].map((x) => x * mag).find((x) => x >= step);
-  lo = Math.max(0, Math.floor(lo / st - 0.01) * st); hi = Math.ceil(hi / st + 0.01) * st;
-  const L = de(hi).length * 8 + 12, R = W - 14, T = 30, Bt = H - 26, a = +day(p[0].d), z = +day(p[p.length - 1].d), X = (x) => (p.length < 2 ? (L + R) / 2 : L + 10 + (+day(x.d) - a) / (z - a) * (R - L - 10)), Y = (v) => Bt - (v - lo) / (hi - lo) * (Bt - T);
-  let g = ''; for (let v = lo; v <= hi + st / 9; v += st) g += `<line x1="${L}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end">${de(v)}</text>`;
-  const q = p.map((x) => [X(x), Y(x.v)]), dots = p.length <= 20 ? q : [q[q.length - 1]];
-  g += `<text x="${p.length < 2 ? (L + R) / 2 : L + 4}" y="${H - 6}" ${p.length < 2 ? 'text-anchor="middle"' : ''}>${short(p[0].d)}</text>${p.length > 1 ? `<text x="${W - 2}" y="${H - 6}" text-anchor="end">${short(p[p.length - 1].d)}</text>` : ''}`;
-  svg.innerHTML = `${g}<polyline points="${q.map((x) => x.join()).join(' ')}"/>${dots.map((x) => `<circle cx="${x[0]}" cy="${x[1]}" r="4.5"/>`).join('')}<g></g>`;
-  const hov = svg.querySelector('g'), off = () => { box.querySelector('.gtip')?.remove(); hov.innerHTML = ''; }; off();
-  svg.onpointermove = svg.onpointerdown = (e) => {
-    const x = e.clientX - svg.getBoundingClientRect().left; let b = 0; q.forEach((c, i) => { if (Math.abs(c[0] - x) < Math.abs(q[b][0] - x)) b = i; }); off();
-    hov.innerHTML = `<line x1="${q[b][0]}" x2="${q[b][0]}" y1="${T}" y2="${Bt}"/><circle cx="${q[b][0]}" cy="${q[b][1]}" r="6.5"/>`;
-    const t = document.createElement('div'); t.className = 'gtip'; t.textContent = `${de(p[b].v)} ${unit || 'Wdh.'}, ${short(p[b].d, { day: 'numeric', month: 'short', year: 'numeric' })}`; box.append(t); t.style.left = `${Math.max(0, Math.min(W - t.offsetWidth, q[b][0] - t.offsetWidth / 2))}px`;
-  };
-  svg.onpointerleave = off;
-}
-export function after() { if (ui.route === `${B}/fortschritt`) chart(); else if (ui.route === `${B}/training`) tick(); }
-addEventListener('resize', after);
+export function after() { if (ui.route === `${B}/training`) tick(); }
 
 // Uhr, Pause, Ton, Bildschirm wach halten
 const p2 = (n) => String(n).padStart(2, '0');

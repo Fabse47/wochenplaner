@@ -8,6 +8,7 @@ import { dueHabits, did } from './routinen.js';
 import { folders, folderIcon, uniId, sections, openTasks, gradeStats, gradesOf, nextExam } from './ordner.js';
 import { metrics, metricHead, line, healthVal, nf } from './health.js';
 import * as G from '../garmin.js';
+import { todayForm, formWord } from './koerper.js';
 import { entry, entries } from './tagebuch.js';
 import { mountSky, paint, SEASONS, season } from '../sky.js';
 
@@ -48,7 +49,7 @@ const T = {
   routinen: (s) => { const h = dueHabits(today()), n = h.filter((x) => did(x, today())).length, max = s === 'l' ? 6 : 2; return { to: 'routinen', body: html`<div class="ro">${ring(n, h.length)}${s !== 's' && html`<ul class="tk up">${[...h].sort((a, b) => did(a, today()) - did(b, today())).slice(0, max).map((x) => html`<li class="${did(x, today()) ? 'done' : ''}" style="--c:${S.person(x.by).color}"><button class="box" role="checkbox" aria-checked="${did(x, today())}" aria-label="${x.data.title}" data-act="hab-check" data-id="${x.id}" data-d="${today()}">${icon('check')}</button><span class="tt">${x.data.title}</span></li>`)}</ul>`}</div>` }; },
   health: (s) => {
     const d = today(), g = G.dayOf(d), sl = healthVal(d, 'sleep'), w = healthVal(d, 'water'), mv = healthVal(d, 'move');
-    const f = [sl != null && [nf(sl), 'Std. Schlaf'], g.steps != null && [nf(g.steps), 'Schritte'], g.battery != null && [nf(g.battery), 'Body Battery'], w != null && [nf(w), 'Gläser Wasser'], mv != null && [nf(mv), 'Min. bewegt']].filter(Boolean).slice(0, s === 's' ? 2 : 4);
+    const fo = todayForm(), f = [fo != null && [formWord(fo), 'Tagesform'], sl != null && [nf(sl), 'Std. Schlaf'], g.steps != null && [nf(g.steps), 'Schritte'], g.battery != null && [nf(g.battery), 'Body Battery'], w != null && [nf(w), 'Gläser Wasser'], mv != null && [nf(mv), 'Min. bewegt']].filter(Boolean).slice(0, s === 's' ? 2 : 4);
     return { to: 'health', cls: 'white', body: f.length ? html`<div class="hf ${s}">${f.map(([b, l]) => html`<div><strong>${b}</strong><small>${l}</small></div>`)}</div>` : html`<p>Heute noch nichts eingetragen</p>` };
   },
   neu: (s) => { const p = S.partner(), l = p ? [...S.items.values()].filter((i) => !i.deleted && i.by === p.id && NAMES[i.kind]).sort((a, b) => b.at.localeCompare(a.at)).slice(0, s === 'l' ? 6 : 3) : []; return { cls: 'other', title: p ? `Neu von ${p.name}` : 'Zu zweit', to: p ? 'home' : 'einstellungen', body: l.length ? html`<ul class="nw">${l.map((i) => html`<li><span>${i.data.title || i.data.name || i.data.text || i.data.note}</span><small>${NAMES[i.kind]}</small></li>`)}</ul>` : html`<p>${p ? 'Gerade nichts Neues' : 'Verbinde dich mit einer zweiten Person'}</p>` }; },

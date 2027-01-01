@@ -57,7 +57,8 @@ Aufgaben kosten 1 (leicht), 2 (mittel) oder 3 (anstrengend). Mehr Energie holt o
 
 - **Wer sieht was:** Privates sieht nur, wer es angelegt hat. Das setzt die Datenbank durch, nicht nur die Oberfläche. Wer das Supabase-Projekt verwaltet, kann im Dashboard aber technisch alles lesen.
 - **Apple-Passwort:** Ein app-spezifisches Passwort gilt nicht nur für den Kalender. Es lässt sich bei Apple jederzeit einzeln widerrufen.
-- **Garmin:** Die App nutzt die offizielle Personal API, sie kann nur lesen. Beim ersten Mal kommen vier Wochen, danach holt die App beim Öffnen neue Werte, höchstens alle 30 Minuten. Der Schlüssel läuft je nach Auswahl nach 30 Tagen bis einem Jahr ab. Garmin erlaubt nur private, nicht kommerzielle Nutzung.
+- **Garmin:** Die App nutzt die offizielle Personal API, sie kann nur lesen. Beim ersten Mal kommen drei Monate, danach holt die App beim Öffnen neue Werte, höchstens alle 30 Minuten. Der Schlüssel läuft je nach Auswahl nach 30 Tagen bis einem Jahr ab. Garmin erlaubt nur private, nicht kommerzielle Nutzung.
+- **Tagesform:** Garmins „Training Readiness“ gibt es nicht über die Schnittstelle. Die App vergleicht deshalb Schlaf, Herzfrequenzvariabilität, Ruhepuls und Body Battery mit deinen letzten 28 Tagen. Die Regel steht in `docs/js/form.js`. Das ist eine Orientierung, keine medizinische Aussage.
 - **Workouts:** Ein laufendes Training wird ständig gespeichert und lässt sich nach einem Neustart oder auf einem anderen Gerät fortsetzen. Gewichte sind mit dem letzten Training vorbelegt, außer du änderst danach das Gewicht im Plan.
 - **Fotos:** Jedes Foto wird verkleinert und einzeln gespeichert, mit höchstens 350 kB. Im kostenlosen Supabase-Tarif ist Platz für 500 MB.
 - **Privat:** Health, Workouts, Energie, Tagebuch und die Anordnung der Kacheln sind immer privat.
@@ -73,7 +74,7 @@ Kein Build-Schritt, reines JavaScript in `docs/`.
 
 ```bash
 npm start    # lokal ansehen
-npm test     # Planung, Datumserkennung, Garmin, Google, Zusammenführen
+npm test     # Planung, Datumserkennung, Garmin, Google, Tagesform, Zusammenführen
 ```
 
 `tests/caldav.test.mjs` prüft die Kalender-Brücke gegen einen lokalen [Radicale](https://radicale.org)-Server (Port 5232, Nutzer `mia`, Passwort `geheim`), vorher `npm install`.

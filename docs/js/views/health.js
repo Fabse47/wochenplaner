@@ -2,6 +2,8 @@ import { html, raw, today, add, relDay, wd, dLong, fmt, diff } from '../util.js'
 import * as S from '../store.js';
 import * as G from '../garmin.js';
 import * as gym from './gym.js';
+import * as K from './koerper.js';
+import { drawAll } from '../chart.js';
 import { icon, ui, on, energyPick, btn, sheet, f, drop, toast, empty } from '../ui.js';
 const M = [
   { k: 'sleep', l: 'Schlaf', ic: 'moon', step: 0.5, max: 14, u: 'Std.', top: 10 },
@@ -9,7 +11,7 @@ const M = [
   { k: 'move', l: 'Bewegung', ic: 'footprints', step: 10, max: 600, u: 'Min.', top: 90 },
 ];
 const MOOD = ['Mies', 'Geht so', 'Okay', 'Gut', 'Super'];
-const WATCH = [['steps', 'Schritte', ''], ['rhr', 'Ruhepuls', 'bpm'], ['battery', 'Body Battery', ''], ['stress', 'Stress', ''], ['hrv', 'HFV', 'ms'], ['sleepScore', 'Schlafscore', '']];
+const WATCH = [['steps', 'Schritte', ''], ['battery', 'Body Battery', ''], ['stress', 'Stress', ''], ['kcal', 'Aktiv verbrannt', 'kcal'], ['vo2', 'VO₂max', ''], ['fitAge', 'Fitnessalter', 'Jahre']];
 /** Vorlagen für eigene Rubriken. src: dieser Wert kann auch von Garmin kommen. */
 const TPL = [['Gewicht', 'kg', 'weight'], ['Besondere Läufe', '', '', 'lauf'], ['Ruhepuls', 'bpm', 'rhr'], ['Schritte', '', 'steps'], ['HFV', 'ms', 'hrv'], ['Blutdruck oben', 'mmHg'], ['Klimmzüge', 'Stück'], ['Koffein', 'Tassen']];
 export const log = (d) => S.get(S.dayId('health', d))?.data || {};
@@ -43,21 +45,22 @@ export default {
   title: 'Health',
   render(id) {
     if (id === 'workouts' || id?.startsWith('workouts/')) return gym.render(id.slice(9));
+    if (id === 'schlaf') return K.sleepPage(); if (id === 'puls') return K.pulsePage();
     if (id) return detail(id);
     const now = today(), d = (ui.hd ||= now), h = log(d), g = G.dayOf(d), st = G.status(), days = Array.from({ length: 7 }, (_, i) => add(d, i - 6)), off = hidden(), ms = metrics();
-    const w = WATCH.filter(([k]) => g[k] != null), show = M.filter((m) => !off.includes(m.k));
+    const w = WATCH.filter(([k]) => g[k] != null), show = M.filter((m) => !off.includes(m.k) && !(m.k === 'sleep' && h.sleep == null && g.sleep != null)) /* Schlaf von der Uhr hat eine eigene Karte */;
     return html`<header class="top wrap"><div class="nav"><button class="ibtn" data-act="h-day" data-n="-1" aria-label="Tag zurück">${icon('chevron-left')}</button><div><h1>Health</h1><p>${d === now ? `Heute, ${dLong(d)}` : dLong(d)}</p></div><button class="ibtn" data-act="h-day" data-n="1" aria-label="Tag vor" ${raw(d >= now ? 'disabled' : '')}>${icon('chevron-right')}</button></div><p class="priv">${icon('lock')}Das hier siehst nur du.</p></header>
-    <div class="wrap">${gym.card()}<section class="ask"><div class="sub"><h2>Meine Rubriken</h2>${btn('m-edit', 'Rubriken', 'pencil', '')}</div>
+    <div class="wrap hv">${K.cards()}${gym.card()}<section class="ask"><div class="sub"><h2>Meine Rubriken</h2>${btn('m-edit', 'Rubriken', 'pencil', '')}</div>
       ${ms.length ? html`<div class="mcards">${ms.map((m) => { const x = metricHead(m); return html`<div class="mc" data-key="${m.id}"><button class="mo" data-act="go" data-to="health/${m.id}"><small>${m.data.name}</small><b>${x.big}</b><small>${x.sub}</small></button><button class="ibtn" data-act="v-new" data-id="${m.id}" aria-label="${m.data.name} eintragen">${icon('plus')}</button>${line(x.v.slice(-20))}</div>`; })}</div>` : html`<p class="hint">Leg fest, was du verfolgen willst. Ein Tipp genügt:</p><div class="chips">${TPL.slice(0, 5).map(([n], k) => html`<button class="chip" data-act="m-tpl" data-k="${k}">${icon('plus')}${n}</button>`)}<button class="chip" data-act="m-new">${icon('pencil')}Eigene</button></div>`}</section>
     ${show.length ? html`<section class="ask"><h2>Tag für Tag</h2><div class="mets">${show.map((m) => { const v = healthVal(d, m.k); return html`<div class="met"><h3>${icon(m.ic)}${m.l}${h[m.k] == null && v != null && html`<small>${icon('watch')}Garmin</small>`}</h3><div class="stp"><button class="ibtn" data-act="h-step" data-k="${m.k}" data-n="-1" aria-label="${m.l} weniger">${icon('minus')}</button><b>${v == null ? '–' : nf(v)}<small>${m.u}</small></b><button class="ibtn" data-act="h-step" data-k="${m.k}" data-n="1" aria-label="${m.l} mehr">${icon('plus')}</button></div>
       <div class="spark">${days.map((x) => { const y = healthVal(x, m.k); return html`<span title="${wd(x)}: ${y == null ? 'nichts eingetragen' : `${nf(y)} ${m.u}`}"><i style="height:${y ? Math.max(4, Math.min(100, y / m.top * 100)) : 0}%" class="${x === d ? 'on' : ''}"></i><em>${wd(x)}</em></span>`; })}</div></div>`; })}</div></section>` : ''}
     <section class="ask"><div class="sub"><h2>Von der Uhr</h2>${st?.connected && html`<button class="lnk" data-act="g-sync">${icon('refresh-cw')}${G.busy ? 'Holt Werte' : 'Neu holen'}</button>`}</div>
       ${w.length ? html`<div class="watch">${w.map(([k, l, u]) => html`<div><span>${l}</span><b>${nf(g[k])}</b>${u && html`<small>${u}</small>`}</div>`)}</div>` : html`<p class="hint">${G.error ? G.error.message : st?.connected ? 'Für diesen Tag hat Garmin noch nichts geschickt.' : 'Mit deinem Garmin-Schlüssel kommen Schritte, Schlaf, Ruhepuls, Body Battery, Gewicht und Läufe von selbst.'}</p>`}
-      ${g.acts?.length ? html`<ul class="plain">${g.acts.map((a, k) => html`<li><span class="act">${icon('activity')}<span><b>${a.name || 'Training'}</b><small>${[a.km ? `${nf(a.km)} km` : '', a.sec ? dur(a.sec) : '', /run/.test(a.type) ? pace(a) : '', a.hr ? `Puls ${a.hr}` : ''].filter(Boolean).join(', ')}</small></span></span>${/run/.test(a.type) && html`<button class="btn" data-act="g-keep" data-d="${d}" data-k="${k}">${icon('trophy')}Merken</button>`}</li>`)}</ul>` : ''}
+      ${g.acts?.length ? html`<ul class="plain">${g.acts.map((a, k) => html`<li><span class="act">${icon('activity')}<span><b>${a.name || 'Training'}</b><small>${[a.km ? `${nf(a.km)} km` : '', a.sec ? dur(a.sec) : '', /run/.test(a.type) ? pace(a) : '', a.hr ? `Puls ${a.hr}${a.max ? `, höchster ${a.max}` : ''}` : ''].filter(Boolean).join(', ')}</small></span></span>${/run/.test(a.type) && html`<button class="btn" data-act="g-keep" data-d="${d}" data-k="${k}">${icon('trophy')}Merken</button>`}</li>`)}</ul>` : ''}
       ${!st?.connected ? btn('go', 'Garmin verbinden', 'watch', '', { to: 'einstellungen' }) : ''}</section>
     <section class="ask"><h2>Stimmung</h2>${moodPick(d)}</section><section class="ask"><h2>Energie</h2>${energyPick(d, S.energyOf(d))}</section></div>`;
   },
-  after: gym.after,
+  after: () => { gym.after(); drawAll(); },
 };
 export const moodPick = (d) => html`<div class="seg mood">${MOOD.map((l, i) => html`<button data-act="h-mood" data-d="${d}" data-v="${i + 1}" aria-pressed="${log(d).mood === i + 1}">${l}</button>`)}</div>`;
 const SPAN = [[28, '4 Wochen'], [91, '3 Monate'], [365, '1 Jahr'], [0, 'Alles']];
